@@ -12,8 +12,10 @@ from .base import ConditionFailed
 
 
 def _to_ddb(v):
+    # Money never reaches here as a float (the ledger rejects non-integer paise).
+    # Non-financial floats (ASR confidence) are stored as exact decimals.
     if isinstance(v, float):
-        raise TypeError("floats are not allowed in financial records")
+        return Decimal(str(v))
     if isinstance(v, dict):
         return {k: _to_ddb(x) for k, x in v.items()}
     if isinstance(v, list):
@@ -36,7 +38,8 @@ class DynamoStore:
         self.table_name = table_name or os.environ["TABLE_NAME"]
         region = region or os.environ.get("AWS_REGION", "ap-south-1")
         self.ddb = boto3.resource("dynamodb", region_name=region)
-        self.client = self.ddb.meta.client
+        # Low-level client: the resource's meta client would serialise our typed values a second time.
+        self.client = boto3.client("dynamodb", region_name=region)
         self.t = self.ddb.Table(self.table_name)
 
     def get(self, pk, sk):

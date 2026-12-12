@@ -26,6 +26,7 @@ import * as cloudtrail from "aws-cdk-lib/aws-cloudtrail";
 
 export interface AppProps extends cdk.StackProps {
   imageTag: string;
+  ttsImageTag: string;
   originSecret: string;
   alertEmail: string;
   monthlyBudgetUsd: number;
@@ -87,7 +88,7 @@ export class BolBahiAppStack extends cdk.Stack {
     const ttsRepo = ecr.Repository.fromRepositoryName(this, "TtsRepo", "bolbahi-indic-tts");
 
     const tts = task.addContainer("indic-tts", {
-      image: ecs.ContainerImage.fromEcrRepository(ttsRepo, props.imageTag), memoryReservationMiB: 3072,
+      image: ecs.ContainerImage.fromEcrRepository(ttsRepo, props.ttsImageTag), memoryReservationMiB: 3072,
       logging: ecs.LogDrivers.awsLogs({ logGroup, streamPrefix: "tts" }), portMappings: [{ containerPort: 8001 }],
       environment: { TTS_THREADS: "2" }, essential: true,
       healthCheck: { command: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8001/health')\""],
