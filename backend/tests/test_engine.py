@@ -1,0 +1,167 @@
+import pytest
+
+from app.engine.ledger import Ctx, EngineError, interest_on
+from app.seed import GROUP_ID
+
+from .conftest import meeting_session
+
+
+def ctx(key=None):
+    return Ctx(actor_id="test", source_language="hi-IN", idempotency_key=key)
+
+
+def test_interest_integer_round_half_up():
+    assert interest_on(600000, 200) == 12000
+    assert interest_on(12345, 200) == 247      # 246.9 -> 247
+    assert interest_on(25, 200) == 1           # 0.5 -> 1
+
+
+def test_floats_are_rejected(ledger):
+    m = ledger.start_meeting(ctx())
+    with pytest.raises(EngineError):
+        ledger.record_savings([("m01", 100.0)], ctx(), m["meeting_id"])  # type: ignore[list-item]
+
+
+def test_idempotent_commit(ledger):
+    m = ledger.start_meeting(ctx())
+    ledger.record_savings([("m01", 10000)], ctx("k1"), m["meeting_id"])
+    with pytest.raises(EngineError) as e:
+        ledger.record_savings([("m01", 10000)], ctx("k1"), m["meeting_id"])
+    assert e.value.code == "duplicate"
+    assert len([t for t in ledger.txns() if t["type"] == "SAVING"]) == 1
+
+
+def test_double_yes_does_not_double_write(conv, ledger):
+    sid = meeting_session(conv)
+    conv.handle_text(sid, "रेखा ने सौ रुपये बचत जमा किए")
+    conv.handle_text(sid, "हाँ")
+    r = conv.handle_text(sid, "हाँ")
+    assert len([t for t in ledger.txns() if t["type"] == "SAVING"]) == 1
+    assert r.state != "AWAITING_CONFIRMATION"
+
+
+def test_correction_after_commit_reverses_not_edits(conv, ledger):
+    sid = meeting_session(conv)
+    conv.handle_text(sid, "रेखा ने सौ रुपये बचत जमा किए")
+    conv.handle_text(sid, "हाँ")
+    conv.handle_text(sid, "गलती, रेखा ने अस्सी दिए")
+    conv.handle_text(sid, "हाँ")
+    types = [(t["type"], t["amount_paise"]) for t in ledger.txns() if t["type"] in ("SAVING", "REVERSAL")]
+    assert ("SAVING", 10000) in types and ("REVERSAL", 10000) in types and ("SAVING", 8000) in types
+    assert ledger.member_savings("m01") == 240000 + 8000
+
+
+def test_loan_limits_and_liquidity(ledger):
+    m = ledger.start_meeting(ctx())
+    assert ledger.check_loan("m03", 100000, 10).reason == "existing"
+    assert ledger.check_loan("m01", 800000, 10).reason == "limit"           # > 3x savings (₹7,200)
+    chk = ledger.check_loan("m01", 500000, 10)
+    assert chk.ok and chk.emi_paise == 60000
+    loan = ledger.request_loan("m01", 500000, 10, "business", ctx(), m["meeting_id"])
+    ledger.decide_loan(loan["loan_id"], True, ctx(), m["meeting_id"])
+    assert ledger.cash_on_hand() == 1500000 - 500000
+
+
+def test_cash_reconciliation_never_changes_ledger(ledger):
+    m = ledger.start_meeting(ctx())
+    ledger.record_savings([("m01", 10000)], ctx(), m["meeting_id"])
+    before = ledger.txns()
+    r1 = ledger.record_cash_count(m["meeting_id"], 1500000, ctx())
+    assert r1["status"] == "RECOUNT_REQUESTED" and r1["diff_paise"] == -10000
+    r2 = ledger.record_cash_count(m["meeting_id"], 1500000, ctx())
+    assert r2["status"] == "EXCEPTION"
+    assert ledger.txns() == before
+    r3 = ledger.record_cash_count(m["meeting_id"], 1510000, ctx())
+    assert r3["status"] == "MATCHED"
+
+
+def test_audit_chain_detects_tampering(store, ledger):
+    m = ledger.start_meeting(ctx())
+    ledger.record_savings([("m01", 10000)], ctx(), m["meeting_id"])
+    assert ledger.verify_chain()["valid"]
+    ev = ledger.audit_events()[2]
+    ev["payload"] = {"tampered": True}
+    store.put(ev)
+    v = ledger.verify_chain()
+    assert not v["valid"] and v["broken_at"] == ev["seq"]
+
+
+def test_meeting_seal(conv, ledger):
+    sid = meeting_session(conv)
+    conv.handle_text(sid, "रेखा ने सौ रुपये बचत जमा किए")
+    conv.handle_text(sid, "हाँ")
+    conv.handle_text(sid, "बैठक बंद करो")
+    r = conv.handle_text(sid, "हाँ")
+    m = [x for x in ledger.meetings() if x["meeting_id"].startswith("mtg_2")][-1]
+    assert m["status"] == "CLOSED" and len(m["receipt"]) == 8 and m["receipt"].isdigit()
+    assert m["receipt"] in r.display
+
+
+def test_member_privacy(conv):
+    st, _ = conv.create("member", "hi-IN")
+    for k in "1001":
+        conv.handle_keypad(st["session_id"], k)
+    r = conv.handle_text(st["session_id"], "गीता का बैलेंस बताओ")
+    assert r.state == "REJECTED"
+    assert not r.cards or r.cards[0].get("member_id") != "m02"
+
+
+def test_language_switch_does_not_change_identity(conv):
+    st, _ = conv.create("member", "hi-IN")
+    for k in "1001":
+        conv.handle_keypad(st["session_id"], k)
+    r = conv.handle_text(st["session_id"], "తెలుగులో మాట్లాడండి")
+    assert r.language == "te-IN" and r.session["member_id"] == "m01"
+
+
+def test_wrong_pin(conv):
+    st, _ = conv.create("member", "hi-IN")
+    for k in "9999":
+        r = conv.handle_keypad(st["session_id"], k)
+    assert r.state != "AUTHENTICATED"
+
+
+def test_cross_group_isolation(store):
+    from app.engine.ledger import Ledger
+    other = Ledger(store, "other-group")
+    with pytest.raises(EngineError):
+        other.group()
+    assert other.txns() == [] and other.members() == []
+
+
+def test_unknown_member_not_invented(conv, ledger):
+    sid = meeting_session(conv)
+    r = conv.handle_text(sid, "सीमा ने सौ रुपये बचत जमा किए")
+    assert r.state == "NEEDS_CLARIFICATION"
+    assert not [t for t in ledger.txns() if t["type"] == "SAVING"]
+
+
+def test_keypad_confirmation_language_independent(conv, ledger):
+    sid = meeting_session(conv, "ta-IN")
+    conv.handle_text(sid, "ரேகா நூறு ரூபாய் சேமிப்பாக செலுத்தினார்", {"locale": "ta-IN"})
+    r = conv.handle_keypad(sid, "1")
+    assert r.state == "COMMITTED"
+    assert [t["amount_paise"] for t in ledger.txns() if t["type"] == "SAVING"] == [10000]
+
+
+def test_keypad_amount_correction(conv, ledger):
+    sid = meeting_session(conv)
+    conv.handle_text(sid, "रेखा ने सौ रुपये बचत जमा किए")
+    conv.handle_keypad(sid, "3")
+    for k in "120":
+        conv.handle_keypad(sid, k)
+    r = conv.handle_keypad(sid, "#")
+    assert r.cards[0]["entries"][0]["amount_paise"] == 12000
+    conv.handle_keypad(sid, "1")
+    assert [t["amount_paise"] for t in ledger.txns() if t["type"] == "SAVING"] == [12000]
+
+
+def test_session_resumes_after_reload(store):
+    """Browser refresh: a new Conversation object (new process) sees the same pending state."""
+    from app.conversation import Conversation
+    c1 = Conversation(store)
+    sid = meeting_session(c1)
+    c1.handle_text(sid, "रेखा ने सौ रुपये बचत जमा किए")
+    c2 = Conversation(store)
+    r = c2.handle_text(sid, "हाँ")
+    assert r.state == "COMMITTED"

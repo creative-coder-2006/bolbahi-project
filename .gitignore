@@ -1,0 +1,12 @@
+.venv/
+.venv-tts/
+__pycache__/
+*.pyc
+node_modules/
+dist/
+cdk.out/
+.env
+*.local
+.pytest_cache/
+models/
+tmp/

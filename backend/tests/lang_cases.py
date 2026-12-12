@@ -1,0 +1,58 @@
+"""Natural utterances for every supported language. Used by the text-level tests and by
+scripts/spoken_e2e.py, which synthesises them to audio and sends them through
+Amazon Transcribe for a genuine spoken-input test."""
+
+CASES = {
+    "hi-IN": {"start": "बैठक शुरू करो", "absent": "सुनीता आज नहीं आई", "saving": "रेखा ने सौ रुपये बचत जमा किए",
+              "repay": "सुनीता ने हज़ार रुपये किस्त दी", "correct": "नहीं, डेढ़ सौ", "yes": "हाँ",
+              "balance": "मेरी बचत कितनी है", "switch": ("कन्नड़ में बात करो", "kn-IN"),
+              "invalid": "आज मौसम बहुत अच्छा है"},
+    "en-IN": {"start": "Start the meeting", "absent": "Sunita is absent today",
+              "saving": "Rekha deposited one hundred rupees in savings",
+              "repay": "Sunita repaid one thousand rupees instalment", "correct": "No, one hundred fifty",
+              "yes": "Yes", "balance": "What is my balance", "switch": ("Please speak in Hindi", "hi-IN"),
+              "invalid": "The weather is nice today"},
+    "kn-IN": {"start": "ಸಭೆ ಶುರು ಮಾಡಿ", "absent": "ಸುನೀತಾ ಇಂದು ಬಂದಿಲ್ಲ", "saving": "ರೇಖಾ ನೂರು ರೂಪಾಯಿ ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದರು",
+              "repay": "ಸುನೀತಾ ಸಾವಿರ ರೂಪಾಯಿ ಕಂತು ಕಟ್ಟಿದ್ದಾರೆ", "correct": "ಇಲ್ಲ, ನೂರ ಐವತ್ತು", "yes": "ಹೌದು",
+              "balance": "ನನ್ನ ಉಳಿತಾಯ ಎಷ್ಟು ಇದೆ", "switch": ("ಹಿಂದಿಯಲ್ಲಿ ಮಾತನಾಡಿ", "hi-IN"),
+              "invalid": "ಇಂದು ಹವಾಮಾನ ಚೆನ್ನಾಗಿದೆ"},
+    "te-IN": {"start": "సమావేశం మొదలు పెట్టండి", "absent": "సునీత ఈరోజు రాలేదు", "saving": "రేఖ వంద రూపాయలు పొదుపు జమ చేశారు",
+              "repay": "సునీత వెయ్యి రూపాయలు వాయిదా కట్టారు", "correct": "కాదు, నూట యాభై", "yes": "అవును",
+              "balance": "నా పొదుపు ఎంత ఉంది", "switch": ("హిందీలో మాట్లాడండి", "hi-IN"),
+              "invalid": "ఈరోజు వాతావరణం బాగుంది"},
+    "ta-IN": {"start": "கூட்டத்தை தொடங்கு", "absent": "சுனிதா இன்று வரவில்லை", "saving": "ரேகா நூறு ரூபாய் சேமிப்பாக செலுத்தினார்",
+              "repay": "சுனிதா ஆயிரம் ரூபாய் தவணை கட்டினார்", "correct": "இல்லை, நூற்று ஐம்பது", "yes": "ஆமாம்",
+              "balance": "என் சேமிப்பு எவ்வளவு இருக்கு", "switch": ("ஹிந்தியில் பேசுங்கள்", "hi-IN"),
+              "invalid": "இன்று வானிலை நன்றாக உள்ளது"},
+    "bn-IN": {"start": "মিটিং শুরু করুন", "absent": "সুনীতা আজ আসেনি", "saving": "রেখা একশো টাকা সঞ্চয় জমা দিয়েছেন",
+              "repay": "সুনীতা এক হাজার টাকা কিস্তি শোধ করেছেন", "correct": "না, একশো পঞ্চাশ", "yes": "হ্যাঁ",
+              "balance": "আমার সঞ্চয় কত আছে", "switch": ("হিন্দিতে বলুন", "hi-IN"), "invalid": "আজ আবহাওয়া খুব ভালো"},
+    "gu-IN": {"start": "મીટિંગ શરૂ કરો", "absent": "સુનીતા આજે નથી આવ્યા", "saving": "રેખાએ સો રૂપિયા બચત જમા કરાવી",
+              "repay": "સુનીતાએ એક હજાર રૂપિયા હપ્તો ભર્યો", "correct": "ના, એક સો પચાસ", "yes": "હા",
+              "balance": "મારી બચત કેટલી છે", "switch": ("હિન્દીમાં વાત કરો", "hi-IN"), "invalid": "આજે હવામાન સરસ છે"},
+    "ml-IN": {"start": "യോഗം തുടങ്ങൂ", "absent": "സുനിത ഇന്ന് വന്നില്ല", "saving": "രേഖ നൂറ് രൂപ സമ്പാദ്യമായി നിക്ഷേപിച്ചു",
+              "repay": "സുനിത ആയിരം രൂപ തവണ അടച്ചു", "correct": "ഇല്ല, നൂറ്റി അമ്പത്", "yes": "അതെ",
+              "balance": "എന്റെ സമ്പാദ്യം എത്ര ഉണ്ട്", "switch": ("ഹിന്ദിയിൽ സംസാരിക്കൂ", "hi-IN"),
+              "invalid": "ഇന്ന് കാലാവസ്ഥ നല്ലതാണ്"},
+    "mr-IN": {"start": "बैठक सुरू करा", "absent": "सुनीता आज आल्या नाहीत", "saving": "रेखाने शंभर रुपये बचत जमा केली",
+              "repay": "सुनीताने एक हजार रुपये हप्ता भरला", "correct": "नाही, एकशे पन्नास", "yes": "हो",
+              "balance": "माझी बचत किती आहे", "switch": ("हिंदीत बोला", "hi-IN"), "invalid": "आज हवामान छान आहे"},
+    "or-IN": {"start": "ବୈଠକ ଆରମ୍ଭ କର", "absent": "ସୁନୀତା ଆଜି ଆସିନାହାଁନ୍ତି", "saving": "ରେଖା ଶହେ ଟଙ୍କା ସଞ୍ଚୟ ଜମା କଲେ",
+              "repay": "ସୁନୀତା ଏକ ହଜାର ଟଙ୍କା କିସ୍ତି ଦେଲେ", "correct": "ନା, ଶହେ ପଚାଶ", "yes": "ହଁ",
+              "balance": "ମୋ ସଞ୍ଚୟ କେତେ ଅଛି", "switch": ("ହିନ୍ଦୀରେ କୁହନ୍ତୁ", "hi-IN"), "invalid": "ଆଜି ପାଣିପାଗ ଭଲ ଅଛି"},
+    "pa-IN": {"start": "ਮੀਟਿੰਗ ਸ਼ੁਰੂ ਕਰੋ", "absent": "ਸੁਨੀਤਾ ਅੱਜ ਨਹੀਂ ਆਈ", "saving": "ਰੇਖਾ ਨੇ ਸੌ ਰੁਪਏ ਬੱਚਤ ਜਮ੍ਹਾਂ ਕੀਤੇ",
+              "repay": "ਸੁਨੀਤਾ ਨੇ ਇੱਕ ਹਜ਼ਾਰ ਰੁਪਏ ਕਿਸ਼ਤ ਭਰੀ", "correct": "ਨਹੀਂ, ਇੱਕ ਸੌ ਪੰਜਾਹ", "yes": "ਹਾਂ",
+              "balance": "ਮੇਰੀ ਬੱਚਤ ਕਿੰਨੀ ਹੈ", "switch": ("ਹਿੰਦੀ ਵਿੱਚ ਗੱਲ ਕਰੋ", "hi-IN"), "invalid": "ਅੱਜ ਮੌਸਮ ਵਧੀਆ ਹੈ"},
+}
+
+CODE_SWITCH = [
+    # (utterance, expected intent, expected member, expected amount ₹)
+    ("Rekha ne hundred rupees savings mein jama kiye", "RECORD_SAVING", "m01", 100),
+    ("Rekha ne sau rupaye bachat jama kiye", "RECORD_SAVING", "m01", 100),
+    ("ಮೀನಾ ಎರಡು ಸಾವಿರ ರೂಪಾಯಿ loan ಕೇಳಿದ್ದಾರೆ", "LOAN_REQUEST", "m04", 2000),
+    ("गीता ने five hundred rupees जमा किए", "RECORD_SAVING", "m02", 500),
+    ("రేఖ savings వంద రూపాయలు", "RECORD_SAVING", "m01", 100),
+    ("सुनीता ने one thousand किस्त दी", "RECORD_REPAYMENT", "m03", 1000),
+    ("Meena ka saving ₹200", "RECORD_SAVING", "m04", 200),
+    ("ரேகா savings 100 ரூபாய்", "RECORD_SAVING", "m01", 100),
+]
