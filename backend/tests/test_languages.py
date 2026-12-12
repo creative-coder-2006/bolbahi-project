@@ -188,3 +188,55 @@ def test_asr_garbled_names_single_best_match(ledger, text, member, rupees):
     it = parse(text, "hi-IN", res)
     assert it.intent == "RECORD_SAVING"
     assert it.entries == [{"member_id": member, "amount_paise": rupees * 100}], it.entries
+
+
+TOLERANT = [
+    # Off-script phrasings a mentor might use (colloquial verbs, no "savings" keyword, ASR slips).
+    ("रेखा ने आज सौ रुपये दिए", "RECORD_SAVING", "m01", 100),
+    ("मीना ने पचास रुपये डाले", "RECORD_SAVING", "m04", 50),
+    ("Rekha gave one hundred rupees", "RECORD_SAVING", "m01", 100),
+    ("Rekha wants to deposit 100", "RECORD_SAVING", "m01", 100),
+    ("ರೇಖಾ ನೂರು ರೂಪಾಯಿ ಕೊಟ್ಟರು", "RECORD_SAVING", "m01", 100),
+    ("ರೇಖಾ ನೂರು ರೂಪಾಯಿ ಉಳಿತಯ ಜಮಾ", "RECORD_SAVING", "m01", 100),
+    ("రేఖ వంద రూపాయలు ఇచ్చారు", "RECORD_SAVING", "m01", 100),
+    ("ரேகா நூறு ரூபாய் கொடுத்தார்", "RECORD_SAVING", "m01", 100),
+    ("সুনীতা এক হাজার টাকা ঋণ শোধ করেছেন", "RECORD_REPAYMENT", "m03", 1000),
+    ("सुनीता ने हज़ार रुपये कर्ज़ लौटाया", "RECORD_REPAYMENT", "m03", 1000),
+    ("Kamala needs a loan of five thousand for her shop", "LOAN_REQUEST", "m12", 5000),
+]
+
+
+@pytest.mark.parametrize("text,intent,member,rupees", TOLERANT)
+def test_tolerant_phrasings(ledger, text, intent, member, rupees):
+    res = NameResolver([MemberRef(m["member_id"], m["names"], m["aliases"]) for m in ledger.members()])
+    it = parse(text, "hi-IN", res)
+    assert it.intent == intent, it
+    if intent == "RECORD_SAVING":
+        assert it.entries == [{"member_id": member, "amount_paise": rupees * 100}]
+    else:
+        assert (it.member_id, it.amount_paise) == (member, rupees * 100)
+
+
+def test_fuzzy_cash_keyword():
+    from app.lang.names import NameResolver as NR
+    it = parse("ನದದು ಎಣಿಕೆ ಮಾಡಿ", "kn-IN", NR([]))
+    assert it.intent == "CASH_PROMPT"
+
+
+def test_sandbox_groups_are_isolated():
+    from app.conversation import Conversation
+    from app.seed import seed
+    from app.store.base import MemoryStore
+    s = MemoryStore()
+    seed(s)
+    seed(s, group_id="sbx-aaaaaaaa")
+    seed(s, group_id="sbx-bbbbbbbb")
+    c = Conversation(s)
+    a, _ = c.create("meeting", "hi-IN", group_id="sbx-aaaaaaaa")
+    c.handle_keypad(a["session_id"], "1")
+    c.handle_text(a["session_id"], "रेखा ने सौ रुपये बचत जमा किए")
+    c.handle_keypad(a["session_id"], "1")
+    assert len([t for t in Ledger(s, "sbx-aaaaaaaa").txns() if t["type"] == "SAVING"]) == 1
+    assert not [t for t in Ledger(s, "sbx-bbbbbbbb").txns() if t["type"] == "SAVING"]
+    assert Ledger(s, "sbx-bbbbbbbb").current_meeting() is None
+    assert Ledger(s, "sbx-aaaaaaaa").verify_chain()["valid"] and Ledger(s, "sbx-bbbbbbbb").verify_chain()["valid"]

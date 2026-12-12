@@ -90,7 +90,7 @@ export class BolBahiAppStack extends cdk.Stack {
     table.grantReadWriteData(task.taskRole);
     task.taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
       actions: ["transcribe:StartStreamTranscription", "transcribe:StartStreamTranscriptionWebSocket", "polly:SynthesizeSpeech",
-        "translate:TranslateText"],
+        "translate:TranslateText", "transcribe:ListVocabularies"],
       resources: ["*"],
     }));
     task.taskRole.addToPrincipalPolicy(new iam.PolicyStatement({

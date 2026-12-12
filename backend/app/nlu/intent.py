@@ -13,6 +13,8 @@ import re
 from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 
+from rapidfuzz import fuzz
+
 from ..lang import registry
 from ..lang.names import NameResolver
 from ..lang.numbers import NumberMatch, normalize, parse_numbers, tokenize
@@ -92,12 +94,30 @@ def _contains(text: str, tokens: list[str], phrase: str) -> bool:
     return any(t == phrase or t.startswith(phrase) for t in tokens) or (len(phrase) >= 5 and phrase in text)
 
 
+FUZZY_KEYS = ("saving", "repayment", "loan", "loan_request", "cash_count", "balance", "start_meeting",
+              "close_meeting", "summary", "attendance", "absent")
+
+
 def find_keywords(text: str, tokens: list[str]) -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
     for key, phrases in _keyword_index().items():
         for ph, loc in phrases:
             if _contains(text, tokens, ph):
                 found.setdefault(key, []).append(loc)
+                break
+    # Fuzzy fallback for recognition slips in single-word financial keywords
+    # (Kannada ನಗದು heard as "ನದದು", Tamil சேமிப்பு as "சேமிப்பாகச்"). Native-script words of 4+ letters only,
+    # never yes/no, and the read-back + keypad confirmation still guards every write.
+    for key in FUZZY_KEYS:
+        if key in found:
+            continue
+        for ph, loc in _keyword_index()[key]:
+            if " " in ph or len(ph) < 4 or re.fullmatch(r"[a-z']+", ph):
+                continue
+            if any(len(t) >= 4 and (fuzz.ratio(t, ph) >= 85 or (len(t) > len(ph) and fuzz.ratio(t[:len(ph)], ph) >= 90))
+                   for t in tokens):
+                found.setdefault(key, []).append(loc)
+                found.setdefault("_fuzzy", []).append(key)
                 break
     return found
 

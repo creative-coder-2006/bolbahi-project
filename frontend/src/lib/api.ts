@@ -3,7 +3,7 @@ import type { Locale } from "./i18n";
 export type Card = Record<string, any> & { type: string };
 export type Turn = {
   display: string; display_en?: string | null; understood_en?: string | null; speech: string; language: Locale; state: string; trail: string[]; cards: Card[];
-  intent: Record<string, any> | null; session: Record<string, any>;
+  intent: Record<string, any> | null; session: Record<string, any>; speech_parts?: string[];
   audio?: { available: boolean; provider: string; voice: string | null; mime: string | null; b64: string | null; reason?: string };
 };
 
@@ -27,3 +27,14 @@ export function loadSession(): { session_id: string; token: string; mode: string
   try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch { return null; }
 }
 export function clearSession() { sessionStorage.removeItem(KEY); }
+
+/** Per-browser sandbox: a private copy of the demo group, so mentors testing at the same time never collide. */
+export function sandboxId(): string {
+  let id = localStorage.getItem("bolbahi.sandbox");
+  if (!id || !/^sbx-[a-z0-9]{8,16}$/.test(id)) {
+    id = "sbx-" + Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
+    localStorage.setItem("bolbahi.sandbox", id);
+  }
+  return id;
+}
+export function newSandbox(): string { localStorage.removeItem("bolbahi.sandbox"); return sandboxId(); }

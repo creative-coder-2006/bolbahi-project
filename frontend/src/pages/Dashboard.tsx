@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, Link2, RefreshCw, RotateCcw, XCircle } from "lucide-react";
 import { useLang } from "../App";
-import { api } from "../lib/api";
+import { api, newSandbox, sandboxId } from "../lib/api";
 import { br, ENGLISH, fmtINR, NATIVE, t, tb, type Locale } from "../lib/i18n";
 
 type Tab = "overview" | "transactions" | "meetings" | "calls" | "audit";
@@ -15,16 +15,16 @@ export default function Dashboard() {
   const [audit, setAudit] = useState<any>(null);
   const [calls, setCalls] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
-  const gid = "durga-sitapur";
+  const [gid, setGid] = useState(sandboxId());
 
   async function load() {
     setBusy(true);
     try {
-      const [o, a, c] = await Promise.all([api(`/api/groups/${gid}/overview`), api(`/api/groups/${gid}/audit?limit=100`), api(`/api/calls?limit=25`)]);
+      const [o, a, c] = await Promise.all([api(`/api/groups/${gid}/overview`), api(`/api/groups/${gid}/audit?limit=100`), api(`/api/calls?limit=25&group_id=${gid}`)]);
       setD(o); setAudit(a); setCalls(c.calls);
     } finally { setBusy(false); }
   }
-  useEffect(() => { load(); const i = setInterval(load, 6000); return () => clearInterval(i); }, []);
+  useEffect(() => { load(); const i = setInterval(load, 6000); return () => clearInterval(i); }, [gid]);
   if (!d) return <div className="p-10 text-center text-white/50">…</div>;
 
   const names: Record<string, any> = Object.fromEntries(d.members.map((m: any) => [m.member_id, m.names]));
@@ -42,9 +42,12 @@ export default function Dashboard() {
           <h1 className="text-2xl font-bold">{br(d.group.names[lang], d.group.names["en-IN"])}</h1>
         </div>
         <div className="ml-auto flex flex-wrap gap-2">
+          <span className="self-center rounded-full bg-white/5 px-3 py-1 font-mono text-xs text-white/60" title="Your private copy of the demo group. Other people testing never see or change it.">sandbox {gid}</span>
+          <button onClick={() => { if (confirm("Start a fresh sandbox? Your current one stays in the database.")) setGid(newSandbox()); }}
+            className="rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">+ new sandbox</button>
           <button onClick={load} className="rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label="refresh"><RefreshCw size={15} className={busy ? "animate-spin" : ""} /></button>
           <a href={`/api/groups/${gid}/export.csv`} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20"><Download size={15} /> {tb(lang, "exportCsv")}</a>
-          <button onClick={async () => { if (confirm(t(lang, "resetDemo") + "?")) { await api("/api/demo/reset", { method: "POST" }); load(); } }}
+          <button onClick={async () => { if (confirm(t(lang, "resetDemo") + "?")) { await api(`/api/demo/reset?group_id=${gid}`, { method: "POST" }); load(); } }}
             className="flex items-center gap-1.5 rounded-full bg-rose-500/20 px-3 py-1.5 text-sm text-rose-100 hover:bg-rose-500/30"><RotateCcw size={15} /> {tb(lang, "resetDemo")}</button>
         </div>
       </div>

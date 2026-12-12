@@ -47,15 +47,15 @@ def localized_names(dev: str, en: str, ta: str) -> dict:
     return out
 
 
-def seed(store: Store, force: bool = False) -> bool:
-    led = Ledger(store, GROUP_ID)
+def seed(store: Store, force: bool = False, group_id: str = GROUP_ID) -> bool:
+    led = Ledger(store, group_id)
     if store.get(led.pk, "META") and not force:
         return False
     ctx = Ctx(actor_id="system_seed", source_language="und")
     group_names = localized_names("दुर्गा महिला समूह, सीतापुर", "Durga Mahila Samooh, Sitapur",
                                   "துர்கா மகிளா சமூஹ், சீதாபூர்")
     items = [{
-        "PK": led.pk, "SK": "META", "group_id": GROUP_ID, "name": "Durga Mahila Samooh, Sitapur",
+        "PK": led.pk, "SK": "META", "group_id": group_id, "name": "Durga Mahila Samooh, Sitapur",
         "names": group_names, "village": "Sitapur", "default_language": "hi-IN",
         "enabled_languages": ["hi-IN", "kn-IN", "en-IN", "te-IN", "ta-IN"],
         "secretary": {"user_id": "sec_durga", "name": "Rekha (Secretary)", "preferred_language": "hi-IN"},
@@ -67,12 +67,12 @@ def seed(store: Store, force: bool = False) -> bool:
     for mid, dev, en, ta, pref, pin, sav, loan in MEMBERS:
         names = localized_names(dev, en, ta)
         items.append({
-            "PK": led.pk, "SK": f"MEMBER#{mid}", "member_id": mid, "group_id": GROUP_ID, "names": names,
+            "PK": led.pk, "SK": f"MEMBER#{mid}", "member_id": mid, "group_id": group_id, "names": names,
             "aliases": [dev, en, ta, en.lower()], "preferred_language": pref, "fallback_language": "hi-IN",
             "supported_languages": sorted({pref, "hi-IN"}), "role": "member", "pin_hash": pin_hash(mid, pin),
             "joined": "2024-04-01",
         })
-    led._commit("GROUP_SEEDED", GROUP_ID, ctx, {"members": len(MEMBERS)}, items)
+    led._commit("GROUP_SEEDED", group_id, ctx, {"members": len(MEMBERS)}, items)
 
     seed_meeting = "mtg_seed_2026_11"
     txs = [led._txn("OPENING_CASH", OPENING_CASH * 100, ctx, seed_meeting, note="cash box + bank at onboarding")]
@@ -100,13 +100,13 @@ def seed(store: Store, force: bool = False) -> bool:
     return True
 
 
-def reset(store: Store) -> None:
+def reset(store: Store, group_id: str = GROUP_ID) -> None:
     """Demo reset: removes only this demo group's items and re-seeds."""
-    pk = f"GROUP#{GROUP_ID}"
+    pk = f"GROUP#{group_id}"
     rows = store.query(pk)
     if hasattr(store, "delete_many"):
         store.delete_many([(r["PK"], r["SK"]) for r in rows])
     else:
         for r in rows:
             store._d.pop((r["PK"], r["SK"]), None)  # MemoryStore
-    seed(store, force=True)
+    seed(store, force=True, group_id=group_id)

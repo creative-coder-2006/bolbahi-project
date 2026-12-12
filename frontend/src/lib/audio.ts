@@ -64,3 +64,16 @@ export function play(b64: string, mime: string, onEnd: () => void): () => void {
   return () => { a.pause(); onEnd(); };
 }
 export function stopPlayback() { current?.pause(); current = null; }
+
+/** Plays one audio blob; resolves when it ends or is stopped (stopPlayback). */
+export function playBlob(blob: Blob): Promise<void> {
+  return new Promise((resolve) => {
+    current?.pause();
+    const url = URL.createObjectURL(blob);
+    const a = new Audio(url);
+    current = a;
+    const done = () => { URL.revokeObjectURL(url); resolve(); };
+    a.onended = done; a.onerror = done; a.onpause = done;
+    a.play().catch(done);
+  });
+}

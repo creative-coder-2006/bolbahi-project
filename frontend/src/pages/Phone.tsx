@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, Delete, Keyboard, Mic, MicOff, Phone as PhoneIcon, PhoneOff, Play, ShieldCheck, Volume2, VolumeX } from "lucide-react";
 import { LanguagePicker, useLang } from "../App";
-import { api, clearSession, loadSession, saveSession, type Card, type Turn } from "../lib/api";
-import { Mic as MicCapture, play, stopPlayback } from "../lib/audio";
+import { api, clearSession, loadSession, sandboxId, saveSession, type Card, type Turn } from "../lib/api";
+import { Mic as MicCapture, play, playBlob, stopPlayback } from "../lib/audio";
 import { SCENES } from "../lib/demoScript";
 import { br, ENGLISH, fmtINR, NATIVE, t, tb, type Locale } from "../lib/i18n";
 
@@ -11,7 +11,9 @@ type Ev = { id: number; kind: "user" | "bot" | "key" | "system"; text: string; e
   confidence?: number | null; understood?: string | null; turn?: Turn };
 const NUMBER = "999";
 const STEPS = ["INTENT_CAPTURED", "VALIDATING", "READ_BACK", "AWAITING_CONFIRMATION", "COMMITTED"];
-const VOICE_ON = 0.045, SILENCE_MS = 1100, MAX_MS = 15000, MIN_MS = 450;
+const SILENCE_MS = 1100, MAX_MS = 15000, MIN_MS = 450;
+// Adaptive voice threshold: tracks the room's noise floor so open mic works in a quiet office and a noisy hall.
+const thresholdFor = (noise: number) => Math.min(0.22, Math.max(0.03, noise * 3.2));
 let eid = 0;
 
 export default function Phone() {
@@ -35,6 +37,9 @@ export default function Phone() {
   const [showDemo, setShowDemo] = useState(false);
   const [micError, setMicError] = useState(false);
   const [level, setLevel] = useState(0);
+  const [threshold, setThreshold] = useState(0.045);
+  const noise = useRef(0.015);
+  const speakGen = useRef(0);
   const [pins, setPins] = useState<any[]>([]);
 
   const sess = useRef<{ session_id: string; token: string } | null>(null);
@@ -53,7 +58,13 @@ export default function Phone() {
   useEffect(() => { panelRef.current?.scrollTo({ top: panelRef.current.scrollHeight, behavior: "smooth" }); }, [events]);
   useEffect(() => { api("/api/demo/members").then((d) => setPins(d.members)).catch(() => {}); }, []);
 
-  const push = (e: Omit<Ev, "id">) => setEvents((x) => [...x, { ...e, id: ++eid }]);
+  const push = (e: Omit<Ev, "id">) => { const id = ++eid; setEvents((x) => [...x, { ...e, id }]); return id; };
+  // Bracketed English for what the caller said arrives after the reply (never delays the call).
+  const fillTranslation = (id: number, text: string, locale?: string | null) => {
+    if (!locale || locale === "en-IN") return;
+    api<{ translation_en: string | null }>("/api/translate", { method: "POST", body: JSON.stringify({ text, locale }) })
+      .then((r) => r.translation_en && setEvents((x) => x.map((e) => (e.id === id ? { ...e, en: r.translation_en } : e)))).catch(() => {});
+  };
   const auth = () => ({ Authorization: `Bearer ${sess.current?.token}` });
 
   // ---------------------------------------------------------------- replies
@@ -71,18 +82,30 @@ export default function Phone() {
     }, 10000);
   };
 
-  const speak = (turn: Turn) => {
-    if (turn.audio?.available && turn.audio.b64 && flags.current.speakerOn) {
-      busy.current = true;
-      setPhase("speaking");
-      play(turn.audio.b64, turn.audio.mime || "audio/mpeg", () => {
-        setTimeout(() => { busy.current = false; setPhase("listening"); armReminder(); }, 350);
-      });
-    } else {
-      busy.current = false;
-      setPhase("listening");
-      armReminder();
+  const cancelSpeech = () => { speakGen.current += 1; stopPlayback(); };
+  const doneSpeaking = (gen: number) => {
+    if (gen !== speakGen.current) return;
+    setTimeout(() => { if (gen === speakGen.current) { busy.current = false; setPhase("listening"); armReminder(); } }, 300);
+  };
+  // Text appears instantly; speech is fetched sentence by sentence and played while the next one is synthesised.
+  const speak = async (turn: Turn) => {
+    const gen = ++speakGen.current;
+    const parts = turn.speech_parts || [];
+    if (!flags.current.speakerOn || (!parts.length && !turn.audio?.b64)) { busy.current = false; setPhase("listening"); armReminder(); return; }
+    busy.current = true;
+    setPhase("speaking");
+    if (turn.audio?.available && turn.audio.b64) { play(turn.audio.b64, turn.audio.mime || "audio/mpeg", () => doneSpeaking(gen)); return; }
+    const fetchPart = (text: string) => fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, locale: turn.language, format: "mp3" }) }).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+    let next: Promise<Blob | null> | null = fetchPart(parts[0]);
+    for (let i = 0; i < parts.length; i++) {
+      const blob = await next;
+      if (gen !== speakGen.current) return;
+      next = i + 1 < parts.length ? fetchPart(parts[i + 1]) : null;
+      if (blob) await playBlob(blob);
+      if (gen !== speakGen.current) return;
     }
+    doneSpeaking(gen);
   };
 
   const onTurn = useCallback((turn: Turn) => {
@@ -103,7 +126,7 @@ export default function Phone() {
     busy.current = true;
     setPhase("processing");
     try {
-      onTurn(await api<Turn>(`/api/sessions/${sess.current.session_id}/${path}`, { method: "POST", body: JSON.stringify(body), headers: auth() }));
+      onTurn(await api<Turn>(`/api/sessions/${sess.current.session_id}/${path}?audio=none`, { method: "POST", body: JSON.stringify(body), headers: auth() }));
     } catch { busy.current = false; setPhase("listening"); }
   };
 
@@ -112,12 +135,13 @@ export default function Phone() {
     busy.current = true;
     setPhase("processing");
     try {
-      const r = await fetch(`/api/sessions/${sess.current.session_id}/audio`, { method: "POST", body: pcm, headers: { ...auth(), "Content-Type": "application/octet-stream" } });
+      const r = await fetch(`/api/sessions/${sess.current.session_id}/audio?audio=none`, { method: "POST", body: pcm, headers: { ...auth(), "Content-Type": "application/octet-stream" } });
       const d = await r.json();
       if (d.asr?.text) {
         const turn: Turn | null = d.turn;
-        push({ kind: "user", text: d.asr.text, locale: d.asr.locale, confidence: d.asr.confidence,
+        const id = push({ kind: "user", text: d.asr.text, locale: d.asr.locale, confidence: d.asr.confidence,
           en: d.asr.translation_en ?? null, understood: turn?.understood_en ?? null });
+        if (!d.asr.translation_en) fillTranslation(id, d.asr.text, d.asr.locale);
       }
       if (d.turn) onTurn(d.turn); else { busy.current = false; setPhase("listening"); }
     } catch { busy.current = false; setPhase("listening"); }
@@ -139,6 +163,11 @@ export default function Phone() {
         setLevel(peak);
         const f = flags.current;
         if (f.muted || busy.current) { seg.current.on = false; seg.current.chunks = []; preroll.current = []; return; }
+        if (!seg.current.on) {                                 // learn the room's noise floor between utterances
+          noise.current = noise.current * 0.95 + Math.min(peak, 0.2) * 0.05;
+          setThreshold(thresholdFor(noise.current));
+        }
+        const VOICE_ON = thresholdFor(noise.current);
         const nowMs = Date.now(), s = seg.current;
         if (f.ptt) {                                         // push-to-talk: record while the button is held
           if (pttHeld.current) { if (!s.on) { s.on = true; s.start = nowMs; } s.chunks.push(pcm); s.voiced += 100; }
@@ -191,7 +220,7 @@ export default function Phone() {
     setEvents([]);
     setCall("ringing");
     ring();
-    const res = await api("/api/sessions", { method: "POST", body: JSON.stringify({ mode: role === "member" ? "member" : "meeting", language: lang }) });
+    const res = await api("/api/sessions", { method: "POST", body: JSON.stringify({ mode: role === "member" ? "member" : "meeting", language: lang, group_id: sandboxId(), text_first: true }) });
     const s = { session_id: res.session_id, token: res.token, mode: role === "member" ? "member" : "meeting", language: lang };
     saveSession(s);
     setStartedAt(Date.now());
@@ -203,7 +232,7 @@ export default function Phone() {
     clearReminder();
     pendingTurn.current = null;
     await stopMic();
-    stopPlayback();
+    cancelSpeech();
     sess.current = null;
     busy.current = false;
     clearSession();
@@ -219,7 +248,7 @@ export default function Phone() {
     clearReminder();
     const label = session.awaiting === "pin" ? "•" : k;
     push({ kind: "key", text: label });
-    stopPlayback();
+    cancelSpeech();
     post("keypad", { key: k });
   }
 
@@ -228,8 +257,9 @@ export default function Phone() {
     busy.current = true;
     setPhase("processing");
     try {
-      const r = await api<Turn>(`/api/sessions/${sess.current.session_id}/text`, { method: "POST", body: JSON.stringify({ text, locale: lang }), headers: auth() });
-      push({ kind: "user", text, locale: lang, understood: r.understood_en ?? null });
+      const r = await api<Turn>(`/api/sessions/${sess.current.session_id}/text?audio=none`, { method: "POST", body: JSON.stringify({ text, locale: lang }), headers: auth() });
+      const id = push({ kind: "user", text, locale: lang, understood: r.understood_en ?? null, en: (r as any).translation_en ?? null });
+      if (!(r as any).translation_en) fillTranslation(id, text, lang);
       onTurn(r);
     } catch { busy.current = false; setPhase("listening"); }
   }
@@ -304,7 +334,11 @@ export default function Phone() {
                 <div className="mt-2 flex items-center justify-center gap-2 text-xs">
                   <span className={`h-2 w-2 rounded-full ${muted ? "bg-rose-400" : phase === "speaking" ? "bg-amber-300" : "bg-emerald-400"}`} />
                   <span lang={lang} className="text-white/70">{phaseLabel}</span>
-                  {!muted && (phase === "listening" || phase === "hearing") && <span className="h-1.5 w-16 overflow-hidden rounded bg-white/10"><span className="block h-full bg-emerald-400" style={{ width: `${Math.min(100, level * 400)}%` }} /></span>}
+                  {!muted && (phase === "listening" || phase === "hearing") && (
+                    <span className="relative h-2 w-24 overflow-hidden rounded bg-white/10" title={`mic level / voice threshold ${threshold.toFixed(3)}`}>
+                      <span className={`block h-full ${level > threshold ? "bg-emerald-400" : "bg-white/40"}`} style={{ width: `${Math.min(100, level * 300)}%` }} />
+                      <span className="absolute top-0 h-full w-0.5 bg-amber-300" style={{ left: `${Math.min(100, threshold * 300)}%` }} />
+                    </span>)}
                 </div>
               </>
             )}
@@ -335,7 +369,7 @@ export default function Phone() {
               <button onClick={hangUp} aria-label={t(lang, "endCall")}
                 className="grid h-[72px] w-[72px] place-items-center rounded-full bg-rose-600 shadow-lg shadow-rose-600/30 hover:bg-rose-500"><PhoneOff size={30} /></button>
             )}
-            <Ctl label={t(lang, "speaker")} onClick={() => { setSpeakerOn(!speakerOn); stopPlayback(); }} active={!speakerOn}>{speakerOn ? <Volume2 /> : <VolumeX />}</Ctl>
+            <Ctl label={t(lang, "speaker")} onClick={() => { setSpeakerOn(!speakerOn); cancelSpeech(); busy.current = false; setPhase("listening"); }} active={!speakerOn}>{speakerOn ? <Volume2 /> : <VolumeX />}</Ctl>
           </div>
 
           <div className="mt-4 flex items-center justify-center gap-2 text-xs">

@@ -30,6 +30,28 @@ def _client() -> TranscribeStreamingClient:
     return TranscribeStreamingClient(region=REGION)
 
 
+_vocab = {"at": 0.0, "ready": set()}
+
+
+def vocabulary_for(locale: str) -> str | None:
+    """Custom vocabulary 'bolbahi-<locale>' (member names + financial terms; scripts/vocab.py) if READY."""
+    import time as _t
+    if os.environ.get("VOCABULARIES", "on") != "on":
+        return None
+    if _t.time() - _vocab["at"] > 600:
+        _vocab["at"] = _t.time()
+        try:
+            import boto3
+            profile = os.environ.get("LOCAL_AWS_PROFILE")
+            sess = boto3.Session(profile_name=profile) if profile else boto3.Session()
+            vs = sess.client("transcribe", region_name=REGION).list_vocabularies(NameContains="bolbahi-", MaxResults=100)
+            _vocab["ready"] = {v["VocabularyName"] for v in vs["Vocabularies"] if v["VocabularyState"] == "READY"}
+        except Exception as e:
+            log.warning("vocabulary lookup failed: %s", e)
+    name = f"bolbahi-{locale}"
+    return name if name in _vocab["ready"] else None
+
+
 def language_options(session_lang: str, group_langs: list[str], extra: list[str] | None = None) -> list[str]:
     opts: list[str] = []
     for l in [session_lang] + (extra or []) + list(group_langs) + ["en-IN", "hi-IN"]:
@@ -86,6 +108,9 @@ async def transcribe(audio_q: "asyncio.Queue[bytes | None]", session_lang: str, 
                   preferred_language=session_lang)
     else:
         kw.update(language_code=session_lang)
+        vocab = vocabulary_for(session_lang)
+        if vocab:
+            kw["vocabulary_name"] = vocab
     res = AsrResult(mode="identify" if use_lid else "fixed", options=options if use_lid else [session_lang])
     try:
         stream = await _client().start_stream_transcription(**kw)

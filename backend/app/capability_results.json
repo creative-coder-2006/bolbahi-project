@@ -4,7 +4,7 @@
     "unit_passed": 10,
     "failed": [],
     "spoken_e2e": true,
-    "heard": "रेखा ने ₹100 बचत जमा किए।",
+    "heard": "रेखा ने एक सौ रूपये बचत जमा किये।",
     "detected": "hi-IN",
     "reply_audio": true,
     "tts": {
@@ -224,7 +224,7 @@
     "status": "fully tested"
   },
   "_meta": {
-    "at": "2026-12-12T13:00:20Z",
+    "at": "2026-12-12T20:42:40Z",
     "note": "Input audio is synthetic speech (Amazon Polly for hi/en, self-hosted MMS-TTS for others), recognised by Amazon Transcribe Streaming with language identification.",
     "spoken_source": "https://vbjwiej8ec.execute-api.ap-south-1.amazonaws.com"
   }

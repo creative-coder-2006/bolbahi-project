@@ -1,6 +1,6 @@
 # Language capability matrix
 
-Generated 2026-12-12T13:00:20Z by `scripts/capability_report.py` from real test runs. Nothing here is hand-edited.
+Generated 2026-12-12T20:42:40Z by `scripts/capability_report.py` from real test runs. Nothing here is hand-edited.
 
 * **Unit tests**: the 10 mandatory tests per language (greeting, meeting start, attendance, savings, repayment,
   amount correction, member balance, currency read-back, language switch with workflow preserved, invalid input).
@@ -9,7 +9,7 @@ Generated 2026-12-12T13:00:20Z by `scripts/capability_report.py` from real test 
 
 | Language | Locale | ASR (Amazon Transcribe streaming) | NLU | Spoken output | Unit tests | Spoken E2E (synthetic voice → Transcribe → ledger) | What Transcribe heard | Status |
 |---|---|---|---|---|---|---|---|---|
-| हिन्दी (Hindi) | `hi-IN` | `hi-IN`, LID-capable | lexicon + number grammar; Bedrock fallback | Amazon Polly `Kajal` (neural) | 10/10 | ✅ pass | रेखा ने ₹100 बचत जमा किए। | **fully tested** |
+| हिन्दी (Hindi) | `hi-IN` | `hi-IN`, LID-capable | lexicon + number grammar; Bedrock fallback | Amazon Polly `Kajal` (neural) | 10/10 | ✅ pass | रेखा ने एक सौ रूपये बचत जमा किये। | **fully tested** |
 | English | `en-IN` | `en-IN`, LID-capable | lexicon + number grammar; Bedrock fallback | Amazon Polly `Kajal` (neural) | 10/10 | ✅ pass | Rekha deposited ₹100 in savings. | **fully tested** |
 | ಕನ್ನಡ (Kannada) | `kn-IN` | `kn-IN`, LID-capable | lexicon + number grammar; Bedrock fallback | Self-hosted `facebook/mms-tts-kan` | 10/10 | ✅ pass | ರೇಖಾ ನೂರು ರೂಪಾಯಿ ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದರು, | **fully tested** |
 | తెలుగు (Telugu) | `te-IN` | `te-IN`, LID-capable | lexicon + number grammar; Bedrock fallback | Self-hosted `facebook/mms-tts-tel` | 10/10 | ✅ pass | రేక వంద రూపాయలు పొదుపు జమ చేశారు. | **fully tested** |

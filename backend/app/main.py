@@ -9,6 +9,7 @@ import io
 import json
 import logging
 import os
+import re
 import time
 from pathlib import Path
 
@@ -23,7 +24,7 @@ from .lang import registry
 from .lang.numbers import format_inr
 from .nlu import bedrock
 from .seed import GROUP_ID, MEMBERS, reset, seed
-from .voice import asr, tts
+from .voice import asr, translate, tts
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("bolbahi")
@@ -44,8 +45,37 @@ app.add_middleware(CORSMiddleware, allow_origins=os.environ.get("CORS_ORIGINS", 
 STARTED = time.time()
 
 
+def _warm_prompts():
+    """Pre-synthesise the prompts every call uses (all 11 languages), so they play instantly."""
+    import threading
+    from .conversation import KEYS, Reply
+    from .engine.ledger import Ledger as _L
+
+    def run():
+        led = _L(STORE, GROUP_ID)
+        keys = ["committed", "not_recorded", "press_keypad", "confirm_keys", "cash_ask", "ask_repeat", "ask_amount",
+                "ask_member", "member_menu", "pin_bad", "no_meeting", "meeting_exists", "goodbye", "lang_switched"]
+        for _ in range(30):                       # wait for the TTS sidecar to finish loading
+            if tts.synthesize("नमस्ते", "hi-IN").available and tts.synthesize("ನಮಸ್ಕಾರ", "kn-IN").available:
+                break
+            time.sleep(10)
+        for loc in registry.LOCALES:
+            for k in keys:
+                try:
+                    _, sp = conv.render(loc, [Reply(k, dict(KEYS))], led)
+                    from .conversation import speech_chunks
+                    for part in speech_chunks(sp):
+                        tts.synthesize(part, loc)
+                except Exception:
+                    pass
+        log.info("prompt audio cache warmed")
+    threading.Thread(target=run, daemon=True).start()
+
+
 @app.on_event("startup")
 def _startup():
+    if os.environ.get("WARM_PROMPTS", "on") == "on":
+        _warm_prompts()
     try:
         if seed(STORE):
             log.info("seeded demo group")
@@ -63,9 +93,10 @@ async def origin_guard(request: Request, call_next):
 
 
 def _turn_json(r: TurnResult, with_audio: bool = True) -> dict:
+    """with_audio=False: text-first response; the browser streams r.speech_parts via /api/tts."""
     out = {"display": r.display, "display_en": r.display_en, "understood_en": r.understood_en, "speech": r.speech,
            "language": r.language, "state": r.state, "trail": r.trail, "cards": r.cards, "intent": r.intent,
-           "session": r.session}
+           "session": r.session, "speech_parts": r.speech_parts}
     if with_audio and r.speech:
         out["audio"] = tts.synthesize(r.speech, r.language).to_json()
     return out
@@ -111,17 +142,38 @@ def languages():
 class NewSession(BaseModel):
     mode: str = "meeting"          # meeting | member | demo
     language: str = "hi-IN"
+    group_id: str | None = None    # per-browser sandbox (sbx-…); default = shared demo group
+    text_first: bool = False       # True: no inline audio; the browser streams speech_parts
+
+
+SANDBOX_RE = re.compile(r"^sbx-[a-z0-9]{8,16}$")
+
+
+def _group_or_404(gid: str | None, create: bool = False) -> str:
+    """Mentor isolation: every browser gets its own sandbox copy of the demo group, so people
+    testing at the same time never see each other's meetings, entries or resets."""
+    gid = gid or GROUP_ID
+    if gid != GROUP_ID and not SANDBOX_RE.match(gid):
+        raise HTTPException(400, "bad group id")
+    if not STORE.get(f"GROUP#{gid}", "META"):
+        if create and gid != GROUP_ID:
+            seed(STORE, group_id=gid)
+        else:
+            raise HTTPException(404, "group not found")
+    return gid
 
 
 @app.post("/api/sessions")
 def new_session(body: NewSession):
     if body.mode not in ("meeting", "member", "demo"):
         raise HTTPException(400, "bad mode")
-    st, token = conv.create("member" if body.mode == "member" else "meeting", body.language)
+    gid = _group_or_404(body.group_id, create=True)
+    st, token = conv.create("member" if body.mode == "member" else "meeting", body.language, group_id=gid)
     st["ui_mode"] = body.mode
     st["role"] = "member" if body.mode == "member" else "bookkeeper"
     STORE.put(st)
-    return {"session_id": st["session_id"], "token": token, "greeting": _turn_json(conv.greeting(st))}
+    return {"session_id": st["session_id"], "token": token, "group_id": gid,
+            "greeting": _turn_json(conv.greeting(st), body.text_first is not True)}
 
 
 @app.get("/api/sessions/{sid}")
@@ -138,10 +190,15 @@ class TextTurn(BaseModel):
 
 
 @app.post("/api/sessions/{sid}/text")
-async def text_turn(sid: str, body: TextTurn, authorization: str | None = Header(None)):
+async def text_turn(sid: str, body: TextTurn, audio: str = "full", authorization: str | None = Header(None)):
     token = _auth(sid, authorization)
-    r = await asyncio.to_thread(conv.handle_text, sid, body.text, {"locale": body.locale} if body.locale else None, token)
-    return await asyncio.to_thread(_turn_json, r)
+    loc = body.locale or conv.load(sid)["language"]
+    tr = asyncio.create_task(asyncio.to_thread(translate.to_english, body.text, loc))
+    r = await asyncio.to_thread(conv.handle_text, sid, body.text, {"locale": body.locale, "defer_translation": True} if body.locale else {"defer_translation": True}, token)
+    out = await asyncio.to_thread(_turn_json, r, audio != "none")
+    out["translation_en"] = tr.result() if tr.done() else None   # never wait for translation
+    _attach_later(sid, tr)
+    return out
 
 
 class Key(BaseModel):
@@ -149,10 +206,10 @@ class Key(BaseModel):
 
 
 @app.post("/api/sessions/{sid}/keypad")
-async def keypad(sid: str, body: Key, authorization: str | None = Header(None)):
+async def keypad(sid: str, body: Key, audio: str = "full", authorization: str | None = Header(None)):
     token = _auth(sid, authorization)
     r = await asyncio.to_thread(conv.handle_keypad, sid, body.key[:1], token)
-    return await asyncio.to_thread(_turn_json, r)
+    return await asyncio.to_thread(_turn_json, r, audio != "none")
 
 
 class Lang(BaseModel):
@@ -160,10 +217,10 @@ class Lang(BaseModel):
 
 
 @app.post("/api/sessions/{sid}/language")
-async def set_language(sid: str, body: Lang, authorization: str | None = Header(None)):
+async def set_language(sid: str, body: Lang, audio: str = "full", authorization: str | None = Header(None)):
     token = _auth(sid, authorization)
     r = await asyncio.to_thread(conv.set_language, sid, body.locale, "selector", token)
-    return await asyncio.to_thread(_turn_json, r)
+    return await asyncio.to_thread(_turn_json, r, audio != "none")
 
 
 def _asr_options(sid: str) -> tuple[str, list[str], bool]:
@@ -181,7 +238,8 @@ def _asr_options(sid: str) -> tuple[str, list[str], bool]:
 
 
 @app.post("/api/sessions/{sid}/audio")
-async def audio_turn(sid: str, request: Request, identify: bool = True, authorization: str | None = Header(None)):
+async def audio_turn(sid: str, request: Request, identify: bool = True, audio: str = "full",
+                     authorization: str | None = Header(None)):
     """Spoken input as raw 16 kHz mono PCM16 (or WAV). Used by automated spoken end-to-end tests."""
     token = _auth(sid, authorization)
     body = await request.body()
@@ -191,11 +249,14 @@ async def audio_turn(sid: str, request: Request, identify: bool = True, authoriz
     res = await _transcribe_arbitrated(sid, body, lang, opts, identify and lid)
     if not res.text:
         return {"asr": res.__dict__, "turn": None}
-    from .voice import translate
-    res_json = {**res.__dict__, "translation_en": await asyncio.to_thread(translate.to_english, res.text, res.locale or lang)}
+    tr = asyncio.create_task(asyncio.to_thread(translate.to_english, res.text, res.locale or lang))
     r = await asyncio.to_thread(conv.handle_text, sid, res.text,
-                                {"locale": res.locale or lang, "confidence": res.confidence, "mode": res.mode}, token)
-    return {"asr": res_json, "turn": await asyncio.to_thread(_turn_json, r)}
+                                {"locale": res.locale or lang, "confidence": res.confidence, "mode": res.mode,
+                                 "defer_translation": True}, token)
+    turn = await asyncio.to_thread(_turn_json, r, audio != "none")
+    res_json = {**res.__dict__, "translation_en": tr.result() if tr.done() else None}
+    _attach_later(sid, tr)
+    return {"asr": res_json, "turn": turn}
 
 
 async def _transcribe_arbitrated(sid: str, pcm: bytes, lang: str, opts: list[str], identify: bool) -> "asr.AsrResult":
@@ -214,6 +275,29 @@ async def _transcribe_arbitrated(sid: str, pcm: bytes, lang: str, opts: list[str
         alt.mode = f"fixed-retry (LID said {res.locale}: {res.text!r})"
         return alt
     return res
+
+
+def _attach_later(sid: str, task: "asyncio.Task") -> None:
+    """Store the translation on the turn record when it arrives, without delaying the reply."""
+    async def run():
+        try:
+            await asyncio.to_thread(conv.set_turn_translation, sid, await task)
+        except Exception:
+            log.warning("translation attach failed", exc_info=True)
+    asyncio.create_task(run())
+
+
+class TranslateReq(BaseModel):
+    text: str
+    locale: str
+
+
+@app.post("/api/translate")
+def translate_endpoint(body: TranslateReq):
+    """Literal English for on-screen brackets (cached; Amazon Translate)."""
+    if body.locale not in registry.LOCALES or len(body.text) > 1000:
+        raise HTTPException(400, "bad request")
+    return {"translation_en": translate.to_english(body.text, body.locale)}
 
 
 class TtsReq(BaseModel):
@@ -352,9 +436,7 @@ async def call(ws: WebSocket):
 
 # ------------------------------------------------------------------ federation dashboard
 def _led(gid: str) -> Ledger:
-    if gid != GROUP_ID:
-        raise HTTPException(404, "group not found")
-    return Ledger(STORE, gid)
+    return Ledger(STORE, _group_or_404(gid, create=True))
 
 
 @app.get("/api/groups")
@@ -439,7 +521,7 @@ def meeting_report(gid: str, mid: str):
 
 
 @app.get("/api/calls")
-def calls(limit: int = 30):
+def calls(limit: int = 30, group_id: str | None = None):
     """Call log for the activity dashboard: every call and every turn (heard text, translation,
     confidence, what BolBahi understood, keypad presses, reply in both languages)."""
     rows = STORE.scan_prefix("SESSION#")
@@ -448,13 +530,15 @@ def calls(limit: int = 30):
     for r in rows:
         sid = r["PK"][8:]
         if r["SK"] == "STATE":
+            if group_id and r.get("group_id") != group_id:
+                continue
             sessions[sid] = {k: r.get(k) for k in ("session_id", "mode", "role", "ui_mode", "language", "member_id",
                                                    "state", "created_at", "updated_at", "ended_at", "turns",
                                                    "language_history")}
         elif r["SK"].startswith("TURN#"):
             turns.setdefault(sid, []).append(r)
     out = []
-    for sid, sess in sessions.items():
+    for sid, sess in list(sessions.items()):
         t = sorted(turns.get(sid, []), key=lambda x: x["SK"])
         out.append({**sess, "turn_log": [{k: x.get(k) for k in ("timestamp", "channel", "original_text", "translation_en",
                                                               "detected_locale", "confidence", "intent", "understood_en",
@@ -471,8 +555,8 @@ def demo_members():
 
 
 @app.post("/api/demo/reset")
-def demo_reset():
-    reset(STORE)
+def demo_reset(group_id: str | None = None):
+    reset(STORE, _group_or_404(group_id, create=True))
     return {"ok": True}
 
 

@@ -13,6 +13,7 @@ member identity, permissions or financial context.
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 import uuid
 from dataclasses import dataclass, field
@@ -85,6 +86,7 @@ class TurnResult:
     session: dict
     display_en: str | None = None
     understood_en: str | None = None
+    speech_parts: list = field(default_factory=list)
 
 
 class Conversation:
@@ -183,8 +185,11 @@ class Conversation:
                 self.s.put(row)
             st.pop("_turn_key", None)
             self.s.put(st)
+        parts = []
+        for r in replies:    # sentence-sized chunks: the browser plays chunk 1 while chunk 2 is synthesised
+            parts += speech_chunks(self.render(st["language"], [r], led)[1])
         return TurnResult(d, s, st["language"], st["state"], trail, cards,
-                          intent.to_dict() if intent else None, self.public(st), d_en, und)
+                          intent.to_dict() if intent else None, self.public(st), d_en, und, parts)
 
     # ------------------------------------------------------------ transcripts
     def _log_turn(self, st, original: str, intent: Intent | None, asr: dict | None) -> str:
@@ -196,14 +201,24 @@ class Conversation:
         self.s.put({"PK": f"SESSION#{st['session_id']}", "SK": sk,
                     "transcript_id": tid, "session_id": st["session_id"], "original_text": original,
                     "channel": "keypad" if is_key else (asr or {}).get("channel", "voice"),
-                    "translation_en": None if is_key else translate.to_english(original, src),
+                    "translation_en": None if (is_key or (asr or {}).get("defer_translation")) else translate.to_english(original, src),
                     "normalised_text": intent.transcript_normalised if intent else None,
                     "detected_locale": None if is_key else src, "confidence": (asr or {}).get("confidence"),
                     "asr_mode": (asr or {}).get("mode"),
                     "response_language": st["language"], "intent": intent.intent if intent else None,
                     "nlu_provider": intent.provider if intent else None, "timestamp": now_iso()})
         st["_turn_key"] = sk
+        st["last_turn_sk"] = sk
         return tid
+
+    def set_turn_translation(self, sid: str, translation: str | None) -> None:
+        """Attach a translation computed in parallel with the turn (keeps translation off the critical path)."""
+        st = self.load(sid)
+        sk = st.get("last_turn_sk")
+        row = self.s.get(f"SESSION#{sid}", sk) if sk else None
+        if row is not None and translation:
+            row["translation_en"] = translation
+            self.s.put(row)
 
     # ------------------------------------------------------------ main entry points
     def handle_text(self, sid: str, text: str, asr: dict | None = None, token: str | None = None) -> TurnResult:
@@ -774,6 +789,28 @@ class Conversation:
 
 
 KEYS = {"one": 1, "zero": 0, "two": 2, "three": 3, "four": 4}
+
+
+def speech_chunks(text: str, limit: int = 60) -> list[str]:
+    """Short, natural chunks (sentences, then clauses) so the first audio starts quickly on CPU TTS."""
+    out = []
+    for sent in re.split(r"(?<=[।.?!])\s+", text):
+        sent = sent.strip()
+        if not sent:
+            continue
+        if len(sent) <= limit:
+            out.append(sent)
+            continue
+        buf = ""
+        for piece in re.split(r"(?<=[:,;])\s+", sent):
+            if buf and len(buf) + len(piece) > limit:
+                out.append(buf)
+                buf = piece
+            else:
+                buf = f"{buf} {piece}".strip()
+        if buf:
+            out.append(buf)
+    return out
 
 
 def gloss(it: Intent | None, led: Ledger) -> str | None:

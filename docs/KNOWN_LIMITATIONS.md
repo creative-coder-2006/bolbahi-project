@@ -14,6 +14,8 @@ Stated plainly. Nothing below is hidden in the demo.
   is sent through Amazon Transcribe. Real voices, village noise and phone-quality microphones will be harder.
 * **Names misheard by ASR.** With synthetic voices Transcribe heard ரேகா as "வேக", ਰੇਖਾ as "ਠੇਖਾ", રેખાએ as "તે ખાય".
   A lenient second matching tier recovers the first two; the Gujarati case falls back to "which member?".
+  Transcribe custom vocabularies (member names + case-ending forms, all 11 languages, `scripts/vocab.py`) are live;
+  they fix normally spoken names but not this synthetic-voice slur of રેખાએ.
   Every write is read back with the member's name, so a wrong match is caught before commit.
   Production fix: Transcribe custom vocabularies with member names per language.
 * **One-word answers** ("हाँ", "ହଁ") are often too short for language identification. Recognition is locked to the

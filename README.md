@@ -30,6 +30,15 @@ Scaler × Wispr Flow *India Runs on Voice* competition.
 * **Honest capability matrix:** [`docs/LANGUAGE_CAPABILITY.md`](docs/LANGUAGE_CAPABILITY.md) is generated from
   test runs, including real speech through Amazon Transcribe for every language.
 
+## Live-demo hardening
+* **Mentor sandboxes:** every browser gets its own private copy of the demo group (`sbx-…`), so people testing at the
+  same time never see each other's meetings or resets.
+* **Text-first replies:** text in ~0.2 s; speech streamed sentence by sentence; common prompts pre-generated in all
+  11 languages; translation never on the critical path.
+* **Tolerant understanding:** colloquial verbs ("दिए", "ಕೊಟ್ಟರು", "gave"), fuzzy matching of recognition slips, and
+  Transcribe custom vocabularies with member names.
+* **Adaptive open mic:** noise-floor-tracking voice threshold with a visible level meter. See `docs/MIC_REHEARSAL.md`.
+
 ## Architecture
 
 All runtime services run on AWS in **ap-south-1 (Mumbai)**. Details and diagrams: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).

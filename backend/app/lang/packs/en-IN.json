@@ -107,7 +107,15 @@
       "savings",
       "deposit",
       "deposited",
-      "saved"
+      "saved",
+      "gave",
+      "paid",
+      "put in",
+      "contributed",
+      "collected",
+      "brought",
+      "handed over",
+      "added"
     ],
     "repayment": [
       "repay",
@@ -117,7 +125,11 @@
       "installment",
       "emi",
       "paid back",
-      "returned"
+      "returned",
+      "returned the loan",
+      "loan payment",
+      "towards the loan",
+      "instalment of"
     ],
     "loan_request": [
       "needs a loan",
@@ -128,7 +140,8 @@
       "requests a loan",
       "asking for a loan",
       "asks for a loan",
-      "apply for loan"
+      "apply for loan",
+      "borrow"
     ],
     "loan": [
       "loan",
@@ -166,7 +179,11 @@
       "cash box",
       "counted",
       "count is",
-      "in the box"
+      "in the box",
+      "the box has",
+      "cash in hand",
+      "we counted",
+      "total cash"
     ],
     "balance": [
       "balance",
@@ -175,7 +192,10 @@
       "how much do i have",
       "my account",
       "how much is left",
-      "outstanding"
+      "outstanding",
+      "how much",
+      "what is my",
+      "check my"
     ],
     "summary": [
       "summary",
