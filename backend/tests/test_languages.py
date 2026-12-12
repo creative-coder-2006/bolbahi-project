@@ -44,7 +44,7 @@ def test_03_attendance(conv, ledger, loc):
     assert r.state == "AWAITING_CONFIRMATION" and ledger.current_meeting()["absent"] == []
     conv.handle_keypad(sid, "1")
     m = ledger.current_meeting()
-    assert m["absent"] == ["m03"] and len(m["present"]) == 11 and m["attendance"] == "CONFIRMED"
+    assert m["absent"] == ["m03"] and len(m["present"]) == 4 and m["attendance"] == "CONFIRMED"
 
 
 @pytest.mark.parametrize("loc", LOCALES)
@@ -172,10 +172,10 @@ def test_bulk_savings_hindi(conv, ledger):
     conv.handle_keypad(sid, "1")
     r = say(conv, sid, "बाकी सबने सौ-सौ जमा किए, गीता ने पचास", "hi-IN")
     entries = {e["member_id"]: e["amount_paise"] for e in r.cards[0]["entries"]}
-    # Rekha already saved, Sunita is absent -> excluded. Geeta 50, nine others 100 each.
+    # Rekha already saved, Sunita is absent -> excluded. Geeta 50, Meena and Lakshmi 100 each.
     assert "m01" not in entries and "m03" not in entries
     assert entries["m02"] == 5000
-    assert len(entries) == 10 and sum(entries.values()) == 9 * 10000 + 5000
+    assert len(entries) == 3 and sum(entries.values()) == 2 * 10000 + 5000
 
 
 ASR_GARBLED = [
@@ -207,7 +207,7 @@ TOLERANT = [
     ("ரேகா நூறு ரூபாய் கொடுத்தார்", "RECORD_SAVING", "m01", 100),
     ("সুনীতা এক হাজার টাকা ঋণ শোধ করেছেন", "RECORD_REPAYMENT", "m03", 1000),
     ("सुनीता ने हज़ार रुपये कर्ज़ लौटाया", "RECORD_REPAYMENT", "m03", 1000),
-    ("Kamala needs a loan of five thousand for her shop", "LOAN_REQUEST", "m12", 5000),
+    ("Meena needs a loan of five thousand for her shop", "LOAN_REQUEST", "m04", 5000),
 ]
 
 
@@ -251,22 +251,22 @@ def test_meeting_start_does_not_assume_attendance(conv, ledger):
     st, _ = conv.create("meeting", "hi-IN")
     r = conv.handle_text(st["session_id"], "बैठक शुरू करो")
     m = ledger.current_meeting()
-    assert m["attendance"] == "PENDING" and m["present"] == [] and "12 में से 12" not in r.display
+    assert m["attendance"] == "PENDING" and m["present"] == [] and "5 में से 5" not in r.display
     assert r.session["awaiting"] == "attendance"
     r = conv.handle_text(st["session_id"], "सब आए हैं")
-    assert r.intent["intent"] == "ATTENDANCE" and r.state == "AWAITING_CONFIRMATION" and "12 में से 12" in r.display
+    assert r.intent["intent"] == "ATTENDANCE" and r.state == "AWAITING_CONFIRMATION" and "5 में से 4" not in r.display and "5 में से 5" in r.display
     conv.handle_keypad(st["session_id"], "1")
-    assert len(ledger.current_meeting()["present"]) == 12
+    assert len(ledger.current_meeting()["present"]) == 5
 
 
 def test_start_with_absentee_reads_back(conv, ledger):
     st, _ = conv.create("meeting", "hi-IN")
     r = conv.handle_text(st["session_id"], "बैठक शुरू करो, सुनीता आज नहीं आई")
-    assert r.state == "AWAITING_CONFIRMATION" and "सुनीता" in r.display and "11" in r.display
+    assert r.state == "AWAITING_CONFIRMATION" and "सुनीता" in r.display and "5 में से 4" in r.display
     conv.handle_keypad(st["session_id"], "0")                 # wrong -> asked again, nothing stored
     assert ledger.current_meeting()["attendance"] == "PENDING"
     r = conv.handle_text(st["session_id"], "सुनीता और गीता")
-    assert r.state == "AWAITING_CONFIRMATION" and "10" in r.display
+    assert r.state == "AWAITING_CONFIRMATION" and "5 में से 3" in r.display
     conv.handle_keypad(st["session_id"], "1")
     assert ledger.current_meeting()["absent"] == ["m02", "m03"]
 

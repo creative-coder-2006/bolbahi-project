@@ -263,7 +263,9 @@
       "bye",
       "hang up",
       "that's all",
-      "thank you bye"
+      "thank you bye",
+      "thank you",
+      "thanks"
     ],
     "months": [
       "months",
@@ -288,6 +290,13 @@
       "no one is absent",
       "everyone came",
       "all members present"
+    ],
+    "history": [
+      "last entries",
+      "history",
+      "transactions",
+      "recent entries",
+      "statement"
     ]
   },
   "languageNames": {
@@ -434,6 +443,14 @@
     "txn_OPENING_SAVING": "opening savings",
     "member_menu": "Press {two} for your savings, {three} for your loan, {four} for your last entries.",
     "ask_attendance": "Who is absent today? Say their names, or say everyone is present.",
-    "rb_attendance": "{present} of {total} members are present. Absent: {names}. Is that correct?"
+    "rb_attendance": "{present} of {total} members are present. Absent: {names}. Is that correct?",
+    "ask_repeat_short": "Sorry, I didn't catch that.",
+    "member_help": "You can ask: how much are my savings, how much is my loan, or my last entries. Or press {two}, {three} or {four}.",
+    "member_next": "Anything else? Ask about your savings, loan or last entries, or say thank you to end.",
+    "next_entry": "Go ahead with the next saving or repayment.",
+    "attendance_next": "Now tell me the savings, for example: Rekha deposited one hundred rupees.",
+    "help_meeting": "You can say: Rekha deposited one hundred rupees, Sunita repaid one thousand, cash count, summary, or close the meeting.",
+    "help_no_meeting": "To begin, say: start the meeting.",
+    "cash_ok_next": "You can hear the summary or close the meeting now."
   }
 }

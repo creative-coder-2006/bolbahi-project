@@ -19,7 +19,7 @@ from ..lang import registry
 from ..lang.names import NameResolver
 from ..lang.numbers import NumberMatch, normalize, parse_numbers, tokenize
 
-INTENT_KEYS = ["all_present", "start_meeting", "close_meeting", "saving", "repayment", "loan_request", "loan", "attendance",
+INTENT_KEYS = ["all_present", "history", "start_meeting", "close_meeting", "saving", "repayment", "loan_request", "loan", "attendance",
                "absent", "everyone", "everyone_else", "cash_count", "balance", "summary", "group_status", "yes",
                "no", "correction", "approve", "reject", "help", "goodbye", "months", "speak_in"]
 

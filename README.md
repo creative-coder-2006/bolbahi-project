@@ -95,9 +95,8 @@ python ../scripts/capability_report.py ../tmp/spoken_deployed.json
 
 ## Fictional demo data
 
-*Durga Mahila Samooh, Sitapur*: 12 members (Rekha, Geeta, Sunita, Meena, Lakshmi, Kavita, Savitri, Pushpa,
-Radha, Shanti, Usha, Kamala), each with a different preferred language, PINs 1001–1012, opening cash ₹15,000,
-three running loans. All names, PINs and balances are invented.
+*Durga Mahila Samooh, Sitapur*: 5 members (Rekha, Geeta, Sunita, Meena, Lakshmi), PINs 1001–1005, opening cash
+₹15,000, two running loans (Sunita, Lakshmi). All names, PINs and balances are invented.
 
 ## Limitations
 

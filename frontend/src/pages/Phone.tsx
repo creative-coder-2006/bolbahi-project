@@ -404,8 +404,8 @@ export default function Phone() {
         {isMember && (
           <div className="rounded-3xl border border-white/10 bg-white/[.03] p-4">
             <h3 lang={lang} className="mb-2 text-sm font-bold">{tb(lang, "demoPins")}</h3>
-            <div className="grid grid-cols-3 gap-1.5 text-xs">
-              {pins.map((p) => <div key={p.member_id} className="rounded-lg bg-white/5 px-2 py-1.5"><b>{p.name_en}</b> <span className="text-white/50">{p.pin}</span><div lang={p.preferred_language} className="text-white/50">{NATIVE[p.preferred_language as Locale]}</div></div>)}
+            <div className="grid grid-cols-5 gap-1.5 text-xs">
+              {pins.map((p) => <div key={p.member_id} className="rounded-lg bg-white/5 px-2 py-1.5"><b>{p.name_en}</b> <span className="text-white/50">{p.pin}</span><div className="text-white/50" lang="hi">{p.name_hi}</div></div>)}
             </div>
           </div>
         )}

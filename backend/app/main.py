@@ -53,7 +53,9 @@ def _warm_prompts():
 
     def run():
         led = _L(STORE, GROUP_ID)
-        keys = ["committed", "not_recorded", "press_keypad", "confirm_keys", "cash_ask", "ask_repeat", "ask_amount",
+        keys = ["committed", "next_entry", "attendance_next", "member_next", "member_help", "help_meeting",
+                "help_no_meeting", "ask_repeat_short", "ask_attendance", "cash_ok_next", "meeting_started",
+                "not_recorded", "press_keypad", "confirm_keys", "cash_ask", "ask_repeat", "ask_amount",
                 "ask_member", "member_menu", "pin_bad", "no_meeting", "meeting_exists", "goodbye", "lang_switched"]
         for _ in range(30):                       # wait for the TTS sidecar to finish loading
             if tts.synthesize("नमस्ते", "hi-IN").available and tts.synthesize("ನಮಸ್ಕಾರ", "kn-IN").available:
@@ -230,8 +232,6 @@ def _asr_options(sid: str) -> tuple[str, list[str], bool]:
     st = conv.load(sid)
     led = Ledger(STORE, st["group_id"])
     extra = []
-    if st.get("member_id"):
-        extra.append(led.member(st["member_id"]).get("preferred_language"))
     # Recognition is locked to the language chosen in the dropdown (product decision): higher accuracy,
     # no cross-language confusion. Switch language with the dropdown or a command in the current language.
     return st["language"], [st["language"]], False
@@ -457,7 +457,7 @@ def overview(gid: str):
     members = []
     for m in led.members():
         p = led.member_position(m["member_id"])
-        members.append({"member_id": m["member_id"], "names": m["names"], "preferred_language": m["preferred_language"],
+        members.append({"member_id": m["member_id"], "names": m["names"],
                         "savings_paise": p["savings_paise"], "loan_outstanding_paise": p["loan_outstanding_paise"]})
     txns = sorted(led.txns(), key=lambda t: t["created_at"], reverse=True)
     meetings = sorted(led.meetings(), key=lambda m: m["opened_at"], reverse=True)
@@ -550,8 +550,8 @@ def calls(limit: int = 30, group_id: str | None = None):
 @app.get("/api/demo/members")
 def demo_members():
     """Fictional demo PINs, shown on the guided-demo screen."""
-    return {"members": [{"member_id": m[0], "name_en": m[2], "name_hi": m[1], "preferred_language": m[4],
-                         "pin": m[5]} for m in MEMBERS], "fictional": True}
+    return {"members": [{"member_id": m[0], "name_en": m[2], "name_hi": m[1], "pin": m[4]} for m in MEMBERS],
+            "fictional": True}
 
 
 @app.post("/api/demo/reset")

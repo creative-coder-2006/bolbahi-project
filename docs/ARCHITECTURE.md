@@ -37,7 +37,7 @@ flowchart LR
 "ರೇಖಾ ನೂರು ರೂಪಾಯಿ ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದರು"            (secretary speaks Kannada)
   │  AudioWorklet → 100 ms PCM frames → WebSocket
   ▼
-Amazon Transcribe Streaming  identify_language, options ≤ 5, preferred = session language
+Amazon Transcribe Streaming  locked to the selected language, custom vocabulary bolbahi-<locale>
   │  "ರೇಖಾ ನೂರು ರೂಪಾಯಿ …"  locale=kn-IN, confidence 0.9
   ▼
 Text Normalisation  NFC · native digits → ASCII · ZWJ strip · ₹/৳/Rs markers
@@ -74,7 +74,7 @@ Reply audio: self-hosted MMS-TTS (Kannada) → WAV → browser
 | PK | SK | Entity |
 |---|---|---|
 | `GROUP#g` | `META` | Group: name in 11 scripts, default + enabled languages, financial configuration |
-| `GROUP#g` | `MEMBER#m` | User/member: names per locale, aliases, preferred + fallback language, PIN hash, role |
+| `GROUP#g` | `MEMBER#m` | Member: names per locale, aliases, PIN hash, role |
 | `GROUP#g` | `TXN#<ts>#<id>` | Transaction: `amount_paise`, type, member, meeting, `source_language`, `original_transcript_reference`, `audit_hash` |
 | `GROUP#g` | `LOAN#<id>` | Loan: principal, months, rate (bps), status, EMI |
 | `GROUP#g` | `MEETING#<id>` | Meeting: attendance, cash counts, reconciliation status, seal hash, receipt |

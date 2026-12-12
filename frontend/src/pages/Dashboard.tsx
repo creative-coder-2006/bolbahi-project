@@ -76,7 +76,6 @@ export default function Dashboard() {
                 {d.members.map((m: any) => (
                   <div key={m.member_id} className="rounded-2xl bg-white/5 p-3">
                     <div className="flex items-baseline justify-between"><span className="font-semibold">{nm(m.member_id)}</span><span className="text-xs text-white/40">{m.member_id}</span></div>
-                    <div className="text-xs text-white/55">{tb(lang, "preferred")}: {L(m.preferred_language)}</div>
                     <div className="mt-1 flex justify-between text-sm"><span>{tb(lang, "savings")}</span><b>{fmtINR(m.savings_paise)}</b></div>
                     <div className="flex justify-between text-sm"><span>{tb(lang, "loans")}</span><b className={m.loan_outstanding_paise ? "text-amber-200" : "text-white/40"}>{fmtINR(m.loan_outstanding_paise)}</b></div>
                   </div>

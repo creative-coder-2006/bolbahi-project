@@ -303,7 +303,7 @@ class Conversation:
                     return self._loan_detail(st, led, st["member_id"], trail, None)
                 if key == "4":
                     return self._recent(st, led, st["member_id"], trail, None)
-                return self._result(st, [Reply("member_menu", KEYS)], trail, [], None)
+                return self._result(st, [Reply("member_help", KEYS)], trail, [], None)
             menu = {"1": "START_MEETING" if not led.current_meeting() else "SUMMARY",
                     "4": "SUMMARY", "5": "GROUP_STATUS", "0": "HELP"}
             name = menu.get(key)
@@ -350,7 +350,7 @@ class Conversation:
 
     def _engine_error(self, st, led, e: EngineError, intent, trail):
         st["state"] = "REJECTED" if e.code in ("loan_denied", "no_loan") else "RECOVERABLE_ERROR"
-        mapping = {"no_meeting": Reply("no_meeting"), "meeting_exists": Reply("meeting_exists"),
+        mapping = {"no_meeting": Reply("help_no_meeting"), "meeting_exists": Reply("meeting_exists"),
                    "duplicate": Reply("duplicate"), "invalid_amount": Reply("ask_amount"),
                    "overpayment": Reply("ask_amount"), "unknown_member": Reply("ask_member")}
         if e.code == "no_loan":
@@ -400,17 +400,24 @@ class Conversation:
                     return self._pin(st, led, it.member_id, trail)
                 st["awaiting"] = "pin"
                 return self._result(st, [Reply("greet_member")], trail + ["CONNECTED"], [], it)
-            if it.intent in ("BALANCE", "UNKNOWN", "SUMMARY", "GROUP_STATUS") or it.member_id:
-                if it.member_id and it.member_id != st["member_id"]:
-                    st["state"] = "REJECTED"
-                    return self._result(st, [Reply("not_allowed")], trail + ["REJECTED"], [], it)
-                if it.intent == "UNKNOWN":
-                    return self._result(st, [Reply("ask_repeat")], trail + ["NEEDS_CLARIFICATION"], [], it)
-                if "loan" in it.matched or "repayment" in it.matched:
-                    return self._loan_detail(st, led, st["member_id"], trail, it)
+            # A member's call is read-only: every question about savings, loans or entries is about HER OWN
+            # account. Nothing is ever recorded here. Only naming another member is refused.
+            if it.member_id and it.member_id != st["member_id"] and it.intent not in ("SWITCH_LANGUAGE",):
+                st["state"] = "REJECTED"
+                return self._result(st, [Reply("not_allowed"), Reply("member_help", KEYS)], trail + ["REJECTED"], [], it)
+            m = it.matched
+            if "history" in m:
+                it.intent = "MEMBER_RECENT"
+                return self._recent(st, led, st["member_id"], trail, it)
+            if {"loan", "loan_request", "repayment"} & m.keys():
+                it.intent = "MEMBER_LOAN"
+                return self._loan_detail(st, led, st["member_id"], trail, it)
+            if {"saving", "balance", "summary", "group_status"} & m.keys() or it.intent in (
+                    "BALANCE", "RECORD_SAVING", "SUMMARY", "GROUP_STATUS"):
+                it.intent = "MEMBER_SAVINGS"
                 return self._balance(st, led, st["member_id"], trail, it)
-            st["state"] = "REJECTED"
-            return self._result(st, [Reply("not_allowed")], trail + ["REJECTED"], [], it)
+            st["state"] = "NEEDS_CLARIFICATION"
+            return self._result(st, [Reply("member_help", KEYS)], trail + ["NEEDS_CLARIFICATION"], [], it)
 
         # ---- secretary / meeting mode
         if it.intent in ("YES", "NO", "APPROVE", "REJECT") and st.get("pending"):
@@ -436,7 +443,10 @@ class Conversation:
                 a, b = it.ambiguous
                 return self._result(st, [Reply("ambiguous_member", {"a": Name(a), "b": Name(b)})],
                                     trail + ["NEEDS_CLARIFICATION"], [], it)
-            return self._result(st, [Reply(it.clarification or "ask_repeat")], trail + ["NEEDS_CLARIFICATION"], [], it)
+            if (it.clarification or "ask_repeat") == "ask_repeat":
+                return self._result(st, [Reply("ask_repeat_short"), self._context_help(st, led)],
+                                    trail + ["NEEDS_CLARIFICATION"], [], it)
+            return self._result(st, [Reply(it.clarification)], trail + ["NEEDS_CLARIFICATION"], [], it)
 
         if it.intent == "START_MEETING":
             cur = led.current_meeting()
@@ -505,7 +515,7 @@ class Conversation:
             card = {"type": "reconciliation", **r}
             if r["status"] == "MATCHED":
                 st["awaiting"] = None
-                return self._result(st, [Reply("cash_ok", {"amount": Amount(r["actual_paise"])})],
+                return self._result(st, [Reply("cash_ok", {"amount": Amount(r["actual_paise"])}), Reply("cash_ok_next")],
                                     trail + ["VALIDATING", "COMMITTED"], [card], it)
             if r["status"] == "RECOUNT_REQUESTED":
                 st["awaiting"] = "cash"
@@ -535,7 +545,17 @@ class Conversation:
         if it.intent in ("YES", "NO", "APPROVE", "REJECT"):
             return self._result(st, [Reply("help")], trail, [], it)
         st["state"] = "NEEDS_CLARIFICATION"
-        return self._result(st, [Reply("ask_repeat")], trail + ["NEEDS_CLARIFICATION"], [], it)
+        return self._result(st, [Reply("ask_repeat_short"), self._context_help(st, led)], trail + ["NEEDS_CLARIFICATION"], [], it)
+
+    def _context_help(self, st, led) -> Reply:
+        """What the caller can say right now (used whenever BolBahi didn't understand)."""
+        if st["mode"] == "member":
+            return Reply("member_help", KEYS)
+        if st.get("awaiting") == "attendance":
+            return Reply("ask_attendance")
+        if st.get("awaiting") == "cash":
+            return Reply("cash_ask")
+        return Reply("help_meeting") if led.current_meeting() else Reply("help_no_meeting")
 
     # ------------------------------------------------------------ workflow pieces
     def _propose_attendance(self, st, led, meeting, absent, trail, it, prefix):
@@ -647,13 +667,13 @@ class Conversation:
             st["last_commit"] = {"kind": "SAVING", "txns": [{"txn_id": t["txn_id"], "member_id": t["member_id"],
                                                               "amount_paise": t["amount_paise"]} for t in txs]}
             cards = [{"type": "committed", "kind": "SAVING", "txns": [_tx(t) for t in txs]}]
-            reply = [Reply("committed")]
+            reply = [Reply("committed"), Reply("next_entry")]
         elif k == "REPAYMENT":
             tx, b = led.record_repayment(p["member_id"], p["amount_paise"], ctx, p["meeting_id"])
             st["last_commit"] = {"kind": "REPAYMENT", "txns": [{"txn_id": tx["txn_id"], "member_id": p["member_id"],
                                                                  "amount_paise": p["amount_paise"]}]}
             cards = [{"type": "committed", "kind": "REPAYMENT", "txns": [_tx(tx)]}]
-            reply = [Reply("committed")]
+            reply = [Reply("committed"), Reply("next_entry")]
         elif k == "LOAN_REQUEST":
             loan = led.request_loan(p["member_id"], p["amount_paise"], p["months"], p["purpose"], ctx, p["meeting_id"])
             st["pending"] = {"kind": "LOAN_VOTE", "key": _key(), "loan_id": loan["loan_id"],
@@ -671,7 +691,7 @@ class Conversation:
             m = led.set_attendance(p["meeting_id"], p["absent"], ctx)
             st["awaiting"] = None
             cards = [{"type": "meeting", **_mtg(m)}]
-            reply = [Reply("committed")]
+            reply = [Reply("committed"), Reply("attendance_next")]
         elif k == "CLOSE":
             m = led.close_meeting(p["meeting_id"], ctx)
             cards = [{"type": "sealed", **_mtg(m)}]
@@ -775,13 +795,15 @@ class Conversation:
             r = Reply("balance_noloan", {"name": Name(mid), "savings": Amount(pos["savings_paise"])})
         card = {"type": "balance", "member_id": mid, "name": name, "savings_paise": pos["savings_paise"],
                 "loan_outstanding_paise": pos["loan_outstanding_paise"]}
-        return self._result(st, [r], trail + ["VALIDATING"], [card], it)
+        follow = [Reply("member_next")] if st["mode"] == "member" else []
+        return self._result(st, [r] + follow, trail + ["VALIDATING"], [card], it)
 
     def _loan_detail(self, st, led, mid, trail, it):
         pos = led.member_position(mid)
         ln = pos["loan"]
         if not ln:
-            return self._result(st, [Reply("no_loan", {"name": Name(mid)})], trail, [], it)
+            follow = [Reply("member_next")] if st["mode"] == "member" else []
+            return self._result(st, [Reply("no_loan", {"name": Name(mid)})] + follow, trail, [], it)
         from .engine.ledger import interest_on
         out = pos["loan_outstanding_paise"]
         emi = -(-ln["principal_paise"] // max(1, ln["months"])) + interest_on(out, ln["monthly_rate_bps"])
@@ -793,6 +815,8 @@ class Conversation:
             replies.append(Reply("last_repayment", {"amount": Amount(reps[-1]["amount_paise"])}))
         card = {"type": "loan_detail", "member_id": mid, "loan_outstanding_paise": out, "emi_paise": emi,
                 "monthly_rate_bps": ln["monthly_rate_bps"], "last_repayment_paise": reps[-1]["amount_paise"] if reps else None}
+        if st["mode"] == "member":
+            replies.append(Reply("member_next"))
         return self._result(st, replies, trail + ["VALIDATING"], [card], it)
 
     def _recent(self, st, led, mid, trail, it):
@@ -802,7 +826,8 @@ class Conversation:
         items = [(t["type"], t["amount_paise"]) for t in reversed(tx)]
         card = {"type": "recent", "member_id": mid,
                 "items": [{"type": t["type"], "amount_paise": t["amount_paise"], "at": t["created_at"]} for t in reversed(tx)]}
-        return self._result(st, [Reply("recent", {"items": Txns(items)})], trail, [card], it)
+        follow = [Reply("member_next")] if st["mode"] == "member" else []
+        return self._result(st, [Reply("recent", {"items": Txns(items)})] + follow, trail, [card], it)
 
     def _group_status(self, st, led, trail, it):
         g = led.group_position()
@@ -870,7 +895,8 @@ def gloss(it: Intent | None, led: Ledger) -> str | None:
         return "Correction · " + (" ".join(bits) or "?")
     if i in ("YES", "NO", "APPROVE", "REJECT"):
         return f"Spoken {i.lower()} (needs keypad 1 / 0)"
-    return {"CLOSE_MEETING": "Close and seal meeting", "BALANCE": "Balance enquiry", "SUMMARY": "Meeting summary",
+    return {"MEMBER_SAVINGS": "Question: my savings", "MEMBER_LOAN": "Question: my loan",
+            "MEMBER_RECENT": "Question: my last entries", "CLOSE_MEETING": "Close and seal meeting", "BALANCE": "Balance enquiry", "SUMMARY": "Meeting summary",
             "GROUP_STATUS": "Group status", "CASH_PROMPT": "Start cash count", "HELP": "Help", "GOODBYE": "End call"}.get(i, i)
 
 

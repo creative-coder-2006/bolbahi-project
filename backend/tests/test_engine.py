@@ -214,3 +214,38 @@ def test_bare_amount_during_confirmation_is_correction(conv):
     conv.handle_text(sid, "रेखा ने सौ रुपये बचत जमा किए")
     r = conv.handle_text(sid, "डेढ़ सौ")
     assert r.cards[0]["entries"][0]["amount_paise"] == 15000
+
+
+
+def test_member_savings_question_is_never_a_write(conv, ledger):
+    """Regression from live testing: 'मेरे सेविंग्स के बारे में मुझे पूछना है' was parsed as RECORD_SAVING and refused."""
+    st, _ = conv.create("member", "hi-IN")
+    for k in "1001":
+        conv.handle_keypad(st["session_id"], k)
+    before = len(ledger.txns())
+    r = conv.handle_text(st["session_id"], "मेरे सेविंग्स के बारे में मुझे पूछना है")
+    assert r.cards and r.cards[0]["type"] == "balance" and r.cards[0]["savings_paise"] == 240000
+    assert "और कुछ जानना है" in r.display                       # conversational follow-up
+    r = conv.handle_text(st["session_id"], "और मेरा कर्ज़?")
+    assert r.intent["intent"] == "MEMBER_LOAN"
+    r = conv.handle_text(st["session_id"], "पिछली प्रविष्टियाँ बताओ")
+    assert r.cards[0]["type"] == "recent"
+    r = conv.handle_text(st["session_id"], "आज मौसम अच्छा है")
+    assert r.state == "NEEDS_CLARIFICATION" and "2" in r.display  # tells her what she can ask
+    r = conv.handle_text(st["session_id"], "गीता की बचत कितनी है")
+    assert r.state == "REJECTED"
+    assert len(ledger.txns()) == before
+    r = conv.handle_text(st["session_id"], "धन्यवाद")
+    assert r.state == "ENDED"
+
+
+def test_bookkeeper_gets_next_step_prompts(conv):
+    sid = meeting_session(conv)
+    conv.handle_text(sid, "सब आए हैं")
+    r = conv.handle_keypad(sid, "1")
+    assert "अब बचत बोलिए" in r.display
+    conv.handle_text(sid, "रेखा ने सौ रुपये बचत जमा किए")
+    r = conv.handle_keypad(sid, "1")
+    assert "अगली बचत" in r.display
+    r = conv.handle_text(sid, "आज मौसम अच्छा है")
+    assert "नकद गिनती" in r.display                           # contextual help, not a bare 'say again'

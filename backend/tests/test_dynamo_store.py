@@ -41,7 +41,7 @@ def test_full_flow_on_dynamodb(dstore):
     c.handle_keypad(sid, "1")
     c.handle_text(sid, "बाकी सबने सौ-सौ जमा किए, गीता ने पचास")
     c.handle_keypad(sid, "1")
-    assert len([t for t in led.txns() if t["type"] == "SAVING"]) == 12
+    assert len([t for t in led.txns() if t["type"] == "SAVING"]) == 5
     assert led.verify_chain()["valid"]
     assert isinstance(led.cash_on_hand(), int)
     reset(dstore)
