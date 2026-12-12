@@ -340,6 +340,12 @@ class Conversation:
             cur = led.current_meeting()
             if cur:
                 st["meeting_id"] = cur["meeting_id"]
+                if it.absent:
+                    cur = led.set_attendance(cur["meeting_id"], it.absent, ctx)
+                    names = ", ".join(self._member_name(led, x, lang) for x in cur["absent"])
+                    return self._result(st, [Reply("meeting_exists"), Reply("attendance", {
+                        "present": len(cur["present"]), "total": len(led.members()), "names": names})],
+                        trail + ["COMMITTED"], [{"type": "meeting", **_mtg(cur)}], it)
                 return self._result(st, [Reply("meeting_exists")], trail, [{"type": "meeting", **_mtg(cur)}], it)
             m = led.start_meeting(ctx, absent=it.absent)
             st["meeting_id"] = m["meeting_id"]
