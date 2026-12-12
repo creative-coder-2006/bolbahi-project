@@ -2,7 +2,7 @@ import type { Locale } from "./i18n";
 
 export type Card = Record<string, any> & { type: string };
 export type Turn = {
-  display: string; speech: string; language: Locale; state: string; trail: string[]; cards: Card[];
+  display: string; display_en?: string | null; understood_en?: string | null; speech: string; language: Locale; state: string; trail: string[]; cards: Card[];
   intent: Record<string, any> | null; session: Record<string, any>;
   audio?: { available: boolean; provider: string; voice: string | null; mime: string | null; b64: string | null; reason?: string };
 };

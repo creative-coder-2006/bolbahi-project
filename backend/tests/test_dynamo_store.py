@@ -32,13 +32,13 @@ def test_full_flow_on_dynamodb(dstore):
     sid = st["session_id"]
     c.handle_keypad(sid, "1")
     c.handle_text(sid, "रेखा ने सौ रुपये बचत जमा किए", {"locale": "hi-IN", "confidence": 0.92})
-    r = c.handle_text(sid, "हाँ", {"locale": "hi-IN", "confidence": 0.81})
+    r = c.handle_keypad(sid, "1")
     assert r.state == "COMMITTED"
-    c.handle_text(sid, "हाँ")                                  # duplicate yes -> no second write
+    c.handle_keypad(sid, "1")                                  # duplicate 1 -> no second write
     led = Ledger(dstore, GROUP_ID)
     assert [t["amount_paise"] for t in led.txns() if t["type"] == "SAVING"] == [10000]
     c.handle_text(sid, "बाकी सबने सौ-सौ जमा किए, गीता ने पचास")
-    c.handle_text(sid, "हाँ")
+    c.handle_keypad(sid, "1")
     assert len([t for t in led.txns() if t["type"] == "SAVING"]) == 12
     assert led.verify_chain()["valid"]
     assert isinstance(led.cash_on_hand(), int)

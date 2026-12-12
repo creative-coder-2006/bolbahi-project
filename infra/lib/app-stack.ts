@@ -89,7 +89,8 @@ export class BolBahiAppStack extends cdk.Stack {
       runtimePlatform: { cpuArchitecture: ecs.CpuArchitecture.X86_64, operatingSystemFamily: ecs.OperatingSystemFamily.LINUX } });
     table.grantReadWriteData(task.taskRole);
     task.taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
-      actions: ["transcribe:StartStreamTranscription", "transcribe:StartStreamTranscriptionWebSocket", "polly:SynthesizeSpeech"],
+      actions: ["transcribe:StartStreamTranscription", "transcribe:StartStreamTranscriptionWebSocket", "polly:SynthesizeSpeech",
+        "translate:TranslateText"],
       resources: ["*"],
     }));
     task.taskRole.addToPrincipalPolicy(new iam.PolicyStatement({

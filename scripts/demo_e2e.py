@@ -36,20 +36,27 @@ def say(sid, h, text, loc):
     return t
 
 
+def key(sid, h, k):
+    t = c.post(f"/api/sessions/{sid}/keypad", json={"key": k}, headers=h).json()
+    print(f"⌨  keypad {k} → {t.get('state')} | {t.get('display')}", flush=True)
+    return t
+
+
 c.post("/api/demo/reset")
 sid, h = call("demo", "hi-IN")
 say(sid, h, "बैठक शुरू करो, सुनीता आज नहीं आई", "hi-IN")
 t = say(sid, h, "रेखा ने सौ रुपये बचत जमा किए", "hi-IN")
 check(t.get("state") == "AWAITING_CONFIRMATION", "Hindi saving read back, awaiting confirmation")
-check(say(sid, h, "हाँ, सही है", "hi-IN").get("state") == "COMMITTED", "Hindi confirmation committed")
-t = say(sid, h, "ಈಗ ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡಿ", "kn-IN")
+check(say(sid, h, "हाँ, सही है", "hi-IN").get("state") == "AWAITING_CONFIRMATION", "spoken yes does not commit")
+check(key(sid, h, "1").get("state") == "COMMITTED", "keypad 1 commits the Hindi saving")
+t = c.post(f"/api/sessions/{sid}/language", json={"locale": "kn-IN"}, headers=h).json()   # dropdown switch
 check(t.get("language") == "kn-IN", "switched to Kannada; meeting still open")
 say(sid, h, "ಮೀನಾ ಇನ್ನೂರು ರೂಪಾಯಿ ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದರು", "kn-IN")
-check(say(sid, h, "ಹೌದು, ಸರಿ", "kn-IN").get("state") == "COMMITTED", "Kannada saving committed")
+check(key(sid, h, "1").get("state") == "COMMITTED", "keypad 1 commits the Kannada saving")
 t = say(sid, h, "ಸುನೀತಾ ಸಾವಿರ ರೂಪಾಯಿ ಕಂತು ಕಟ್ಟಿದ್ದಾರೆ", "kn-IN")
 b = (t.get("cards") or [{}])[0].get("breakdown") or {}
 check(b.get("interest_paise") == 12000 and b.get("principal_paise") == 88000, "repayment split ₹120 interest + ₹880 principal")
-say(sid, h, "ಹೌದು, ಸರಿ", "kn-IN")
+key(sid, h, "1")
 say(sid, h, "ಪೆಟ್ಟಿಗೆಯ ನಗದು ಎಣಿಕೆ ಮಾಡಿ", "kn-IN")
 t = say(sid, h, "ಹದಿನೈದು ಸಾವಿರ ರೂಪಾಯಿ", "kn-IN")
 rc = (t.get("cards") or [{}])[0]
@@ -61,7 +68,7 @@ msid, mh = call("member", "hi-IN")
 for k in "1001":
     r = c.post(f"/api/sessions/{msid}/keypad", json={"key": k}, headers=mh).json()
 check(r.get("state") == "AUTHENTICATED", "Rekha authenticated with PIN")
-t = say(msid, mh, "తెలుగులో మాట్లాడండి", "te-IN")
+t = c.post(f"/api/sessions/{msid}/language", json={"locale": "te-IN"}, headers=mh).json()
 check(t.get("language") == "te-IN", "member switched to Telugu")
 t = say(msid, mh, "నా పొదుపు ఎంత ఉంది", "te-IN")
 card = (t.get("cards") or [{}])[0]

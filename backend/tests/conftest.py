@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 os.environ.setdefault("BEDROCK_ENABLED", "off")
+os.environ.setdefault("TRANSLATE_ENABLED", "off")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest  # noqa: E402

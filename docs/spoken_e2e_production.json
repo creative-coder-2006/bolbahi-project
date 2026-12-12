@@ -9,23 +9,26 @@
         "asr_confidence": 0.875,
         "intent": "RECORD_SAVING",
         "state": "AWAITING_CONFIRMATION",
-        "reply": "रेखा ने ₹100 बचत जमा किए। क्या यह सही है? हाँ या नहीं बोलिए।",
+        "reply": "रेखा ने ₹100 बचत जमा किए। क्या यह सही है? हाँ के लिए 1, नहीं के लिए 0 दबाइए।",
         "reply_audio": true,
         "reply_voice": "Kajal",
-        "latency_s": 3.04,
+        "latency_s": 0.96,
         "ok": true
       },
-      "yes": {
+      "spoken_yes": {
         "said": "हाँ, सही है",
         "heard": "हाँ, सही है।",
         "detected": "hi-IN",
-        "asr_confidence": 0.984,
+        "asr_confidence": 0.97,
         "intent": "YES",
-        "state": "COMMITTED",
-        "reply": "हो गया, दर्ज कर लिया।",
+        "state": "AWAITING_CONFIRMATION",
+        "reply": "कृपया कीपैड पर हाँ के लिए 1 या नहीं के लिए 0 दबाइए।",
         "reply_audio": true,
         "reply_voice": "Kajal",
-        "latency_s": 0.52,
+        "latency_s": 1.29,
+        "ok": true
+      },
+      "keypad_1": {
         "ok": true
       }
     },
@@ -44,23 +47,26 @@
         "asr_confidence": 0.901,
         "intent": "RECORD_SAVING",
         "state": "AWAITING_CONFIRMATION",
-        "reply": "Rekha deposits ₹100 as savings. Is that correct? Say yes or no.",
+        "reply": "Rekha deposits ₹100 as savings. Is that correct? Press 1 for yes, 0 for no.",
         "reply_audio": true,
         "reply_voice": "Kajal",
-        "latency_s": 4.38,
+        "latency_s": 1.73,
         "ok": true
       },
-      "yes": {
+      "spoken_yes": {
         "said": "Yes, that is correct",
         "heard": "Yes, that is correct.",
         "detected": "en-IN",
         "asr_confidence": 0.999,
         "intent": "YES",
-        "state": "COMMITTED",
-        "reply": "Done. It is recorded.",
+        "state": "AWAITING_CONFIRMATION",
+        "reply": "Please press 1 for yes or 0 for no on the keypad.",
         "reply_audio": true,
         "reply_voice": "Kajal",
-        "latency_s": 1.09,
+        "latency_s": 1.03,
+        "ok": true
+      },
+      "keypad_1": {
         "ok": true
       }
     },
@@ -79,23 +85,26 @@
         "asr_confidence": 0.78,
         "intent": "RECORD_SAVING",
         "state": "AWAITING_CONFIRMATION",
-        "reply": "ರೇಖಾ ಅವರು ₹100 ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದ್ದಾರೆ. ಇದು ಸರಿಯೇ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "reply": "ರೇಖಾ ಅವರು ₹100 ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದ್ದಾರೆ. ಇದು ಸರಿಯೇ? ಹೌದು ಎಂದರೆ 1, ಇಲ್ಲ ಎಂದರೆ 0 ಒತ್ತಿ.",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-kan",
-        "latency_s": 9.84,
+        "latency_s": 6.35,
         "ok": true
       },
-      "yes": {
+      "spoken_yes": {
         "said": "ಹೌದು, ಸರಿ",
         "heard": "ಹೌದು ಸೇ",
         "detected": "kn-IN",
         "asr_confidence": 0.879,
         "intent": "YES",
-        "state": "COMMITTED",
-        "reply": "ಆಯಿತು, ದಾಖಲಿಸಲಾಗಿದೆ.",
+        "state": "AWAITING_CONFIRMATION",
+        "reply": "ದಯವಿಟ್ಟು ಕೀಪ್ಯಾಡ್‌ನಲ್ಲಿ ಹೌದು ಎಂದರೆ 1, ಇಲ್ಲ ಎಂದರೆ 0 ಒತ್ತಿ.",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-kan",
-        "latency_s": 0.58,
+        "latency_s": 3.68,
+        "ok": true
+      },
+      "keypad_1": {
         "ok": true
       }
     },
@@ -114,23 +123,26 @@
         "asr_confidence": 0.833,
         "intent": "RECORD_SAVING",
         "state": "AWAITING_CONFIRMATION",
-        "reply": "రేఖా గారు ₹100 పొదుపు జమ చేశారు. ఇది సరైనదేనా? అవును లేదా కాదు అని చెప్పండి.",
+        "reply": "రేఖా గారు ₹100 పొదుపు జమ చేశారు. ఇది సరైనదేనా? అవును అయితే 1, కాదు అయితే 0 నొక్కండి.",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-tel",
-        "latency_s": 7.61,
+        "latency_s": 5.22,
         "ok": true
       },
-      "yes": {
+      "spoken_yes": {
         "said": "అవును, సరే",
         "heard": "అవును సరే",
         "detected": "te-IN",
         "asr_confidence": 0.88,
         "intent": "YES",
-        "state": "COMMITTED",
-        "reply": "అయింది, నమోదు చేశాను.",
+        "state": "AWAITING_CONFIRMATION",
+        "reply": "దయచేసి కీప్యాడ్‌పై అవును అయితే 1, కాదు అయితే 0 నొక్కండి.",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-tel",
-        "latency_s": 2.13,
+        "latency_s": 3.64,
+        "ok": true
+      },
+      "keypad_1": {
         "ok": true
       }
     },
@@ -149,23 +161,26 @@
         "asr_confidence": 0.701,
         "intent": "RECORD_SAVING",
         "state": "AWAITING_CONFIRMATION",
-        "reply": "ரேகா ₹100 சேமிப்பாக செலுத்தினார். இது சரியா? ஆமாம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+        "reply": "ரேகா ₹100 சேமிப்பாக செலுத்தினார். இது சரியா? ஆம் என்றால் 1, இல்லை என்றால் 0 அழுத்துங்கள்.",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-tam",
-        "latency_s": 8.3,
+        "latency_s": 5.87,
         "ok": true
       },
-      "yes": {
+      "spoken_yes": {
         "said": "ஆமாம், சரி",
         "heard": "ஆமாம் செய்.",
         "detected": "ta-IN",
         "asr_confidence": 0.972,
         "intent": "YES",
-        "state": "COMMITTED",
-        "reply": "முடிந்தது, பதிவு செய்யப்பட்டது.",
+        "state": "AWAITING_CONFIRMATION",
+        "reply": "கீபேடில் ஆம் என்றால் 1, இல்லை என்றால் 0 அழுத்துங்கள்.",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-tam",
-        "latency_s": 1.97,
+        "latency_s": 3.29,
+        "ok": true
+      },
+      "keypad_1": {
         "ok": true
       }
     },
@@ -184,23 +199,26 @@
         "asr_confidence": 0.869,
         "intent": "RECORD_SAVING",
         "state": "AWAITING_CONFIRMATION",
-        "reply": "রেখা ₹100 সঞ্চয় জমা দিয়েছেন। এটা কি ঠিক? হ্যাঁ বা না বলুন।",
+        "reply": "রেখা ₹100 সঞ্চয় জমা দিয়েছেন। এটা কি ঠিক? হ্যাঁ হলে 1, না হলে 0 চাপুন।",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-ben",
-        "latency_s": 7.53,
+        "latency_s": 5.31,
         "ok": true
       },
-      "yes": {
+      "spoken_yes": {
         "said": "হ্যাঁ, ঠিক আছে",
         "heard": "হ্যাঁ ঠিক আছে।",
         "detected": "bn-IN",
         "asr_confidence": 0.861,
         "intent": "YES",
-        "state": "COMMITTED",
-        "reply": "হয়ে গেছে, নথিভুক্ত করা হয়েছে।",
+        "state": "AWAITING_CONFIRMATION",
+        "reply": "দয়া করে কীপ্যাডে হ্যাঁ হলে 1, না হলে 0 চাপুন।",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-ben",
-        "latency_s": 2.3,
+        "latency_s": 3.15,
+        "ok": true
+      },
+      "keypad_1": {
         "ok": true
       }
     },
@@ -219,13 +237,16 @@
         "asr_confidence": 0.85,
         "intent": "RECORD_SAVING",
         "state": "AWAITING_CONFIRMATION",
-        "reply": "કવિતા એ ₹100 બચત જમા કરાવી. શું આ સાચું છે? હા કે ના બોલો.",
+        "reply": "કવિતા એ ₹100 બચત જમા કરાવી. શું આ સાચું છે? હા માટે 1, ના માટે 0 દબાવો.",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-guj",
-        "latency_s": 5.52,
+        "latency_s": 3.85,
         "ok": false
       },
-      "yes": {
+      "spoken_yes": {
+        "ok": false
+      },
+      "keypad_1": {
         "ok": false
       }
     },
@@ -244,23 +265,26 @@
         "asr_confidence": 0.857,
         "intent": "RECORD_SAVING",
         "state": "AWAITING_CONFIRMATION",
-        "reply": "രേഖാ ₹100 സമ്പാദ്യമായി നിക്ഷേപിച്ചു. ഇത് ശരിയാണോ? അതെ അല്ലെങ്കിൽ ഇല്ല എന്ന് പറയൂ.",
+        "reply": "രേഖാ ₹100 സമ്പാദ്യമായി നിക്ഷേപിച്ചു. ഇത് ശരിയാണോ? അതെ എങ്കിൽ 1, ഇല്ല എങ്കിൽ 0 അമർത്തൂ.",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-mal",
-        "latency_s": 7.24,
+        "latency_s": 4.76,
         "ok": true
       },
-      "yes": {
+      "spoken_yes": {
         "said": "അതെ, ശരി",
         "heard": "അതെ ജയ്",
         "detected": "ml-IN",
         "asr_confidence": 0.444,
         "intent": "YES",
-        "state": "COMMITTED",
-        "reply": "ശരി, രേഖപ്പെടുത്തി.",
+        "state": "AWAITING_CONFIRMATION",
+        "reply": "ദയവായി കീപാഡിൽ അതെ എങ്കിൽ 1, ഇല്ല എങ്കിൽ 0 അമർത്തൂ.",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-mal",
-        "latency_s": 1.06,
+        "latency_s": 2.23,
+        "ok": true
+      },
+      "keypad_1": {
         "ok": true
       }
     },
@@ -279,23 +303,26 @@
         "asr_confidence": 0.905,
         "intent": "RECORD_SAVING",
         "state": "AWAITING_CONFIRMATION",
-        "reply": "रेखा यांनी ₹100 बचत जमा केली. हे बरोबर आहे का? हो किंवा नाही म्हणा.",
+        "reply": "रेखा यांनी ₹100 बचत जमा केली. हे बरोबर आहे का? हो साठी 1, नाही साठी 0 दाबा.",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-mar",
-        "latency_s": 7.25,
+        "latency_s": 4.29,
         "ok": true
       },
-      "yes": {
+      "spoken_yes": {
         "said": "हो, बरोबर",
         "heard": "हो बरोबर.",
         "detected": "mr-IN",
         "asr_confidence": 0.912,
         "intent": "YES",
-        "state": "COMMITTED",
-        "reply": "झाले, नोंद केली.",
+        "state": "AWAITING_CONFIRMATION",
+        "reply": "कृपया कीपॅडवर हो साठी 1, नाही साठी 0 दाबा.",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-mar",
-        "latency_s": 1.52,
+        "latency_s": 2.56,
+        "ok": true
+      },
+      "keypad_1": {
         "ok": true
       }
     },
@@ -314,23 +341,26 @@
         "asr_confidence": 0.773,
         "intent": "RECORD_SAVING",
         "state": "AWAITING_CONFIRMATION",
-        "reply": "ରେଖା ₹100 ସଞ୍ଚୟ ଜମା କଲେ। ଏହା ଠିକ୍ କି? ହଁ କିମ୍ବା ନା କୁହନ୍ତୁ।",
+        "reply": "ରେଖା ₹100 ସଞ୍ଚୟ ଜମା କଲେ। ଏହା ଠିକ୍ କି? ହଁ ପାଇଁ 1, ନା ପାଇଁ 0 ଦବାନ୍ତୁ।",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-ory",
-        "latency_s": 5.95,
+        "latency_s": 4.12,
         "ok": true
       },
-      "yes": {
+      "spoken_yes": {
         "said": "ହଁ, ଠିକ୍ ଅଛି",
         "heard": "ଅ ଠିକ୍ ଅଛି।",
         "detected": "or-IN",
         "asr_confidence": 0.705,
         "intent": "YES",
-        "state": "COMMITTED",
-        "reply": "ହୋଇଗଲା, ଲିପିବଦ୍ଧ କରାଗଲା।",
+        "state": "AWAITING_CONFIRMATION",
+        "reply": "ଦୟାକରି କୀପ୍ୟାଡରେ ହଁ ପାଇଁ 1, ନା ପାଇଁ 0 ଦବାନ୍ତୁ।",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-ory",
-        "latency_s": 1.95,
+        "latency_s": 2.95,
+        "ok": true
+      },
+      "keypad_1": {
         "ok": true
       }
     },
@@ -349,23 +379,26 @@
         "asr_confidence": 0.841,
         "intent": "RECORD_SAVING",
         "state": "AWAITING_CONFIRMATION",
-        "reply": "ਰੇਖਾ ਨੇ ₹100 ਬੱਚਤ ਜਮ੍ਹਾਂ ਕੀਤੀ। ਕੀ ਇਹ ਸਹੀ ਹੈ? ਹਾਂ ਜਾਂ ਨਹੀਂ ਬੋਲੋ।",
+        "reply": "ਰੇਖਾ ਨੇ ₹100 ਬੱਚਤ ਜਮ੍ਹਾਂ ਕੀਤੀ। ਕੀ ਇਹ ਸਹੀ ਹੈ? ਹਾਂ ਲਈ 1, ਨਹੀਂ ਲਈ 0 ਦਬਾਓ।",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-pan",
-        "latency_s": 6.55,
+        "latency_s": 4.21,
         "ok": true
       },
-      "yes": {
+      "spoken_yes": {
         "said": "ਹਾਂ ਜੀ, ਠੀਕ ਹੈ",
         "heard": "ਕਹ ਜੀ ਠੀਕ ਹੈ",
         "detected": "pa-IN",
         "asr_confidence": 0.804,
         "intent": "YES",
-        "state": "COMMITTED",
-        "reply": "ਹੋ ਗਿਆ, ਦਰਜ ਕਰ ਲਿਆ।",
+        "state": "AWAITING_CONFIRMATION",
+        "reply": "ਕਿਰਪਾ ਕਰਕੇ ਕੀਪੈਡ 'ਤੇ ਹਾਂ ਲਈ 1, ਨਹੀਂ ਲਈ 0 ਦਬਾਓ।",
         "reply_audio": true,
         "reply_voice": "facebook/mms-tts-pan",
-        "latency_s": 1.62,
+        "latency_s": 2.7,
+        "ok": true
+      },
+      "keypad_1": {
         "ok": true
       }
     },
@@ -375,7 +408,7 @@
     "e2e_pass": true
   },
   "_meta": {
-    "at": "2026-12-12T10:56:22Z",
+    "at": "2026-12-12T13:00:00Z",
     "base": "https://vbjwiej8ec.execute-api.ap-south-1.amazonaws.com",
     "note": "Input audio is synthetic speech (Amazon Polly for hi/en, self-hosted MMS-TTS for others), recognised by Amazon Transcribe Streaming with language identification."
   }

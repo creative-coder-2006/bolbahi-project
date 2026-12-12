@@ -50,7 +50,9 @@ def test_04_savings_transaction(conv, ledger, loc):
     assert r.intent["intent"] == "RECORD_SAVING", r.intent
     assert r.state == "AWAITING_CONFIRMATION"
     assert not [t for t in ledger.txns() if t["type"] == "SAVING"]      # nothing written before "yes"
-    r = say(conv, sid, CASES[loc]["yes"], loc)
+    r = say(conv, sid, CASES[loc]["yes"], loc)            # spoken yes never commits
+    assert r.state == "AWAITING_CONFIRMATION" and not [t for t in ledger.txns() if t["type"] == "SAVING"]
+    r = conv.handle_keypad(sid, "1")                      # keypad 1 = yes
     assert r.state == "COMMITTED"
     t = [t for t in ledger.txns() if t["type"] == "SAVING"]
     assert len(t) == 1 and t[0]["member_id"] == "m01" and t[0]["amount_paise"] == 10000
@@ -65,7 +67,7 @@ def test_05_loan_repayment(conv, ledger, loc):
     card = r.cards[0]
     assert card["breakdown"]["interest_paise"] == 12000      # 2% of ₹6,000 outstanding
     assert card["breakdown"]["principal_paise"] == 88000
-    say(conv, sid, CASES[loc]["yes"], loc)
+    conv.handle_keypad(sid, "1")
     assert ledger.outstanding(ledger.active_loan("m03")) == 512000
 
 
@@ -76,7 +78,7 @@ def test_06_amount_correction(conv, ledger, loc):
     r = say(conv, sid, CASES[loc]["correct"], loc)
     assert r.intent["intent"] == "CORRECTION", r.intent
     assert r.cards[0]["entries"][0]["amount_paise"] == 15000
-    say(conv, sid, CASES[loc]["yes"], loc)
+    conv.handle_keypad(sid, "1")
     t = [t for t in ledger.txns() if t["type"] == "SAVING"]
     assert [x["amount_paise"] for x in t] == [15000]
 
@@ -112,7 +114,7 @@ def test_09_language_switch_preserves_workflow(conv, ledger, loc):
     assert r.intent["intent"] == "SWITCH_LANGUAGE", r.intent
     assert r.language == target
     assert r.session["pending"] == "SAVING"            # transaction state survived the switch
-    r = say(conv, sid, CASES[target]["yes"], target)
+    r = conv.handle_keypad(sid, "1")
     assert r.state == "COMMITTED"
     assert [t["amount_paise"] for t in ledger.txns() if t["type"] == "SAVING"] == [10000]
 
@@ -138,7 +140,7 @@ def test_same_saving_same_canonical_record_in_all_languages():
         c = Conversation(s)
         sid = meeting_session(c, loc)
         c.handle_text(sid, CASES[loc]["saving"], {"locale": loc})
-        c.handle_text(sid, CASES[loc]["yes"], {"locale": loc})
+        c.handle_keypad(sid, "1")
         t = [t for t in Ledger(s, GROUP_ID).txns() if t["type"] == "SAVING"][0]
         canon[loc] = {k: t[k] for k in ("type", "group_id", "member_id", "amount_paise", "currency")}
     assert len({tuple(sorted(v.items())) for v in canon.values()}) == 1, canon
@@ -162,7 +164,7 @@ def test_bulk_savings_hindi(conv, ledger):
     sid = meeting_session(conv, "hi-IN")
     say(conv, sid, "सुनीता आज नहीं आई", "hi-IN")
     say(conv, sid, "रेखा ने सौ रुपये बचत जमा किए", "hi-IN")
-    say(conv, sid, "हाँ", "hi-IN")
+    conv.handle_keypad(sid, "1")
     r = say(conv, sid, "बाकी सबने सौ-सौ जमा किए, गीता ने पचास", "hi-IN")
     entries = {e["member_id"]: e["amount_paise"] for e in r.cards[0]["entries"]}
     # Rekha already saved, Sunita is absent -> excluded. Geeta 50, nine others 100 each.

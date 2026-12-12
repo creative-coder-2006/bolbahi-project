@@ -63,8 +63,9 @@ async def origin_guard(request: Request, call_next):
 
 
 def _turn_json(r: TurnResult, with_audio: bool = True) -> dict:
-    out = {"display": r.display, "speech": r.speech, "language": r.language, "state": r.state, "trail": r.trail,
-           "cards": r.cards, "intent": r.intent, "session": r.session}
+    out = {"display": r.display, "display_en": r.display_en, "understood_en": r.understood_en, "speech": r.speech,
+           "language": r.language, "state": r.state, "trail": r.trail, "cards": r.cards, "intent": r.intent,
+           "session": r.session}
     if with_audio and r.speech:
         out["audio"] = tts.synthesize(r.speech, r.language).to_json()
     return out
@@ -118,6 +119,7 @@ def new_session(body: NewSession):
         raise HTTPException(400, "bad mode")
     st, token = conv.create("member" if body.mode == "member" else "meeting", body.language)
     st["ui_mode"] = body.mode
+    st["role"] = "member" if body.mode == "member" else "bookkeeper"
     STORE.put(st)
     return {"session_id": st["session_id"], "token": token, "greeting": _turn_json(conv.greeting(st))}
 
@@ -173,9 +175,9 @@ def _asr_options(sid: str) -> tuple[str, list[str], bool]:
     extra = []
     if st.get("member_id"):
         extra.append(led.member(st["member_id"]).get("preferred_language"))
-    expecting_short = bool(st.get("pending")) or st.get("awaiting") in ("cash", "pin", "amount_keypad")
-    return (st["language"], asr.language_options(st["language"], led.group().get("enabled_languages", []), extra),
-            not expecting_short)
+    # Recognition is locked to the language chosen in the dropdown (product decision): higher accuracy,
+    # no cross-language confusion. Switch language with the dropdown or a command in the current language.
+    return st["language"], [st["language"]], False
 
 
 @app.post("/api/sessions/{sid}/audio")
@@ -189,9 +191,11 @@ async def audio_turn(sid: str, request: Request, identify: bool = True, authoriz
     res = await _transcribe_arbitrated(sid, body, lang, opts, identify and lid)
     if not res.text:
         return {"asr": res.__dict__, "turn": None}
-    r = await asyncio.to_thread(conv.handle_text, sid, res.text, {"locale": res.locale, "confidence": res.confidence},
-                                token)
-    return {"asr": res.__dict__, "turn": await asyncio.to_thread(_turn_json, r)}
+    from .voice import translate
+    res_json = {**res.__dict__, "translation_en": await asyncio.to_thread(translate.to_english, res.text, res.locale or lang)}
+    r = await asyncio.to_thread(conv.handle_text, sid, res.text,
+                                {"locale": res.locale or lang, "confidence": res.confidence, "mode": res.mode}, token)
+    return {"asr": res_json, "turn": await asyncio.to_thread(_turn_json, r)}
 
 
 async def _transcribe_arbitrated(sid: str, pcm: bytes, lang: str, opts: list[str], identify: bool) -> "asr.AsrResult":
@@ -432,6 +436,31 @@ def meeting_report(gid: str, mid: str):
     totals = m.get("totals") or led.meeting_totals(mid)
     tx = [t for t in led.txns() if t.get("meeting_id") == mid]
     return {"meeting": m, "totals": totals, "transactions": tx}
+
+
+@app.get("/api/calls")
+def calls(limit: int = 30):
+    """Call log for the activity dashboard: every call and every turn (heard text, translation,
+    confidence, what BolBahi understood, keypad presses, reply in both languages)."""
+    rows = STORE.scan_prefix("SESSION#")
+    sessions: dict[str, dict] = {}
+    turns: dict[str, list] = {}
+    for r in rows:
+        sid = r["PK"][8:]
+        if r["SK"] == "STATE":
+            sessions[sid] = {k: r.get(k) for k in ("session_id", "mode", "role", "ui_mode", "language", "member_id",
+                                                   "state", "created_at", "updated_at", "ended_at", "turns",
+                                                   "language_history")}
+        elif r["SK"].startswith("TURN#"):
+            turns.setdefault(sid, []).append(r)
+    out = []
+    for sid, sess in sessions.items():
+        t = sorted(turns.get(sid, []), key=lambda x: x["SK"])
+        out.append({**sess, "turn_log": [{k: x.get(k) for k in ("timestamp", "channel", "original_text", "translation_en",
+                                                              "detected_locale", "confidence", "intent", "understood_en",
+                                                              "reply", "reply_en", "state", "nlu_provider")} for x in t]})
+    out.sort(key=lambda x: x.get("created_at") or "", reverse=True)
+    return {"calls": out[:limit]}
 
 
 @app.get("/api/demo/members")

@@ -355,11 +355,11 @@
     "meeting_exists": "The meeting is already running.",
     "no_meeting": "Please start the meeting first.",
     "attendance": "{present} of {total} members are present. Absent: {names}.",
-    "rb_saving": "{name} deposits {amount} as savings. Is that correct? Say yes or no.",
+    "rb_saving": "{name} deposits {amount} as savings. Is that correct?",
     "rb_bulk": "{count} members, {amount} in total. Is that correct?",
     "rb_repay": "{name} repays {amount}: {interest} interest and {principal} principal. Loan remaining: {remaining}. Is that correct?",
     "rb_loan": "{name} requests a loan of {amount} for {months} months, for {purpose}. Is that correct?",
-    "loan_vote": "The request is recorded. Does the group approve this loan? Say approve or reject.",
+    "loan_vote": "The request is recorded. Does the group approve this loan? Press {one} to approve, {zero} to reject.",
     "loan_approved": "Loan approved. {amount} given to {name}. The monthly instalment is about {emi}.",
     "loan_rejected": "The loan request has been rejected and recorded.",
     "loan_denied": "This loan cannot be given because {reason}.",
@@ -390,6 +390,18 @@
     "not_allowed": "Sorry, you can only hear your own account.",
     "group_status": "{group}: {members} members, total savings {savings}, loans outstanding {loans}.",
     "goodbye": "Thank you. Goodbye!",
-    "language_unclear": "I could not tell which language that was. Please say it again or choose a language."
+    "language_unclear": "I could not tell which language that was. Please say it again or choose a language.",
+    "confirm_keys": "Press {one} for yes, {zero} for no.",
+    "press_keypad": "Please press {one} for yes or {zero} for no on the keypad.",
+    "not_recorded": "Okay, not recorded. Please say it again.",
+    "loan_detail": "{name}, your outstanding loan is {loan}. Interest is {rate} percent a month. Your next instalment is about {emi}.",
+    "last_repayment": "Your last repayment was {amount}.",
+    "recent": "Your last entries: {items}.",
+    "recent_none": "No entries yet.",
+    "txn_SAVING": "savings",
+    "txn_REPAYMENT": "repayment",
+    "txn_LOAN_DISBURSAL": "loan received",
+    "txn_OPENING_SAVING": "opening savings",
+    "member_menu": "Press {two} for your savings, {three} for your loan, {four} for your last entries."
   }
 }

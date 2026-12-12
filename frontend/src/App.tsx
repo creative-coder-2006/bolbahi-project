@@ -54,7 +54,7 @@ export default function App() {
             </div>
             <nav className="ml-auto flex items-center gap-1" aria-label="Main">
               <NavLink to="/" end className={nav}><span lang={lang}>{t(lang, "navPhone")}</span></NavLink>
-              <NavLink to="/dashboard" className={nav}><span lang={lang}>{t(lang, "navDashboard")}</span></NavLink>
+              <NavLink to="/dashboard" className={nav}><span lang={lang}>{t(lang, "activity")}</span></NavLink>
               <NavLink to="/languages" className={nav}><span lang={lang}>{t(lang, "navLanguages")}</span></NavLink>
             </nav>
             <LanguagePicker value={lang} onChange={setLang} compact />

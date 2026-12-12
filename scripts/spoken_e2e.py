@@ -57,9 +57,12 @@ def run_lang(base: str, loc: str, headers: dict) -> dict:
         t["cards"][0].get("entries") == [{"member_id": "m01", "name": t["cards"][0]["entries"][0]["name"],
                                           "amount_paise": 10000, "display": "₹100"}]
     out["steps"]["saving"]["ok"] = ok_read
-    t2 = speak("yes", CASES[loc]["yes"]) if ok_read else None
+    # Confirmation is keypad-only by design: a spoken "yes" must NOT commit; keypad 1 must.
+    t_yes = speak("spoken_yes", CASES[loc]["yes"]) if ok_read else None
+    out["steps"].setdefault("spoken_yes", {})["ok"] = bool(t_yes) and t_yes.get("state") == "AWAITING_CONFIRMATION"
+    t2 = c.post(f"/api/sessions/{sid}/keypad", json={"key": "1"}, headers=auth).json() if ok_read else None
     committed = bool(t2) and t2.get("state") == "COMMITTED"
-    out["steps"].setdefault("yes", {})["ok"] = committed
+    out["steps"]["keypad_1"] = {"ok": committed}
     ov = c.get("/api/groups/durga-sitapur/overview").json()
     sav = [x for x in ov["transactions"] if x["type"] == "SAVING"]
     out["ledger_ok"] = committed and len(sav) == 1 and sav[0]["amount_paise"] == 10000 and sav[0]["member_id"] == "m01"

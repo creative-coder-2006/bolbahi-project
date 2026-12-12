@@ -1,6 +1,6 @@
 # Language capability matrix
 
-Generated 2026-12-12T10:56:55Z by `scripts/capability_report.py` from real test runs. Nothing here is hand-edited.
+Generated 2026-12-12T13:00:20Z by `scripts/capability_report.py` from real test runs. Nothing here is hand-edited.
 
 * **Unit tests**: the 10 mandatory tests per language (greeting, meeting start, attendance, savings, repayment,
   amount correction, member balance, currency read-back, language switch with workflow preserved, invalid input).
