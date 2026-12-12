@@ -132,6 +132,9 @@ def parse(text: str, locale: str, resolver: NameResolver, context: str | None = 
     # --- names (exclude tokens that are keywords or numbers)
     number_tok = {i for n in nums for i in range(n.start, n.end)}
     name_hits = [h for h in resolver.find(toks) if h[0].token_index not in number_tok]
+    if not name_hits and nums and ({"saving", "repayment", "loan_request", "loan"} & kw.keys()):
+        name_hits = [h for h in resolver.find(toks, weak=True) if h[0].token_index not in number_tok]
+        it.matched["weak_name_match"] = bool(name_hits)
     for hits in name_hits:
         if len(hits) > 1 and hits[0].score - hits[1].score < NameResolver.AMBIGUITY_GAP and hits[0].score < 100:
             it.ambiguous = [hits[0].member_id, hits[1].member_id]

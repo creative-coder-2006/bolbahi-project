@@ -1,0 +1,407 @@
+"""BolBahi API: phone-call voice sessions (WebSocket + REST fallbacks) and the
+federation dashboard. Runs on ECS Fargate behind ALB + CloudFront."""
+from __future__ import annotations
+
+import asyncio
+import base64
+import csv
+import io
+import json
+import logging
+import os
+import time
+from pathlib import Path
+
+from fastapi import FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
+from pydantic import BaseModel
+
+from .conversation import Conversation, TurnResult
+from .engine.ledger import Ledger
+from .lang import registry
+from .lang.numbers import format_inr
+from .nlu import bedrock
+from .seed import GROUP_ID, MEMBERS, reset, seed
+from .voice import asr, tts
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("bolbahi")
+
+if os.environ.get("TABLE_NAME"):
+    from .store.dynamo import DynamoStore
+    STORE = DynamoStore()
+else:
+    from .store.base import MemoryStore
+    STORE = MemoryStore()
+
+ORIGIN_SECRET = os.environ.get("ORIGIN_VERIFY_SECRET")
+CAPABILITY_FILE = Path(__file__).parent / "capability_results.json"
+conv = Conversation(STORE)
+app = FastAPI(title="BolBahi API", version="1.0")
+app.add_middleware(CORSMiddleware, allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
+                   allow_methods=["*"], allow_headers=["*"])
+STARTED = time.time()
+
+
+@app.on_event("startup")
+def _startup():
+    try:
+        if seed(STORE):
+            log.info("seeded demo group")
+    except Exception:
+        log.exception("seed failed")
+
+
+@app.middleware("http")
+async def origin_guard(request: Request, call_next):
+    # Only CloudFront knows the secret header; direct ALB hits are refused.
+    if ORIGIN_SECRET and request.url.path.startswith("/api") and request.url.path != "/api/health":
+        if request.headers.get("x-origin-verify") != ORIGIN_SECRET:
+            return JSONResponse({"error": "forbidden"}, status_code=403)
+    return await call_next(request)
+
+
+def _turn_json(r: TurnResult, with_audio: bool = True) -> dict:
+    out = {"display": r.display, "speech": r.speech, "language": r.language, "state": r.state, "trail": r.trail,
+           "cards": r.cards, "intent": r.intent, "session": r.session}
+    if with_audio and r.speech:
+        out["audio"] = tts.synthesize(r.speech, r.language).to_json()
+    return out
+
+
+def _auth(sid: str, authorization: str | None) -> str:
+    token = (authorization or "").removeprefix("Bearer ").strip()
+    try:
+        conv.load(sid, token)
+    except KeyError:
+        raise HTTPException(404, "session not found")
+    except PermissionError:
+        raise HTTPException(401, "bad token")
+    return token
+
+
+# ------------------------------------------------------------------ meta
+@app.get("/api/health")
+def health():
+    return {"ok": True, "uptime_s": int(time.time() - STARTED), "store": type(STORE).__name__,
+            "bedrock": bedrock.status()}
+
+
+@app.get("/api/languages")
+def languages():
+    caps = json.loads(CAPABILITY_FILE.read_text(encoding="utf-8")) if CAPABILITY_FILE.exists() else {}
+    rows = []
+    for p in registry.all_packs():
+        rows.append({"locale": p.locale, "englishName": p.english_name, "nativeName": p.native_name,
+                     "script": p.script, "tier": p.raw.get("tier"), "asr": p.asr, "tts": p.tts,
+                     "nlu": {"provider": "bolbahi-lexicon", "fallback": bedrock.MODEL_ID,
+                             "keywords": sum(len(v) for v in p.raw["keywords"].values()),
+                             "numberWords": 99 + len(p.numbers.get("hundred", [])) + len(p.numbers.get("thousand", []))},
+                     "tests": caps.get(p.locale)})
+    return {"languages": rows, "generated": caps.get("_meta")}
+
+
+# ------------------------------------------------------------------ sessions
+class NewSession(BaseModel):
+    mode: str = "meeting"          # meeting | member | demo
+    language: str = "hi-IN"
+
+
+@app.post("/api/sessions")
+def new_session(body: NewSession):
+    if body.mode not in ("meeting", "member", "demo"):
+        raise HTTPException(400, "bad mode")
+    st, token = conv.create("member" if body.mode == "member" else "meeting", body.language)
+    st["ui_mode"] = body.mode
+    STORE.put(st)
+    return {"session_id": st["session_id"], "token": token, "greeting": _turn_json(conv.greeting(st))}
+
+
+@app.get("/api/sessions/{sid}")
+def get_session(sid: str, authorization: str | None = Header(None)):
+    _auth(sid, authorization)
+    st = conv.load(sid)
+    turns = STORE.query(f"SESSION#{sid}", "TURN#")
+    return {"session": conv.public(st), "turns": turns[-40:]}
+
+
+class TextTurn(BaseModel):
+    text: str
+    locale: str | None = None
+
+
+@app.post("/api/sessions/{sid}/text")
+async def text_turn(sid: str, body: TextTurn, authorization: str | None = Header(None)):
+    token = _auth(sid, authorization)
+    r = await asyncio.to_thread(conv.handle_text, sid, body.text, {"locale": body.locale} if body.locale else None, token)
+    return await asyncio.to_thread(_turn_json, r)
+
+
+class Key(BaseModel):
+    key: str
+
+
+@app.post("/api/sessions/{sid}/keypad")
+async def keypad(sid: str, body: Key, authorization: str | None = Header(None)):
+    token = _auth(sid, authorization)
+    r = await asyncio.to_thread(conv.handle_keypad, sid, body.key[:1], token)
+    return await asyncio.to_thread(_turn_json, r)
+
+
+class Lang(BaseModel):
+    locale: str
+
+
+@app.post("/api/sessions/{sid}/language")
+async def set_language(sid: str, body: Lang, authorization: str | None = Header(None)):
+    token = _auth(sid, authorization)
+    r = await asyncio.to_thread(conv.set_language, sid, body.locale, "selector", token)
+    return await asyncio.to_thread(_turn_json, r)
+
+
+def _asr_options(sid: str) -> tuple[str, list[str], bool]:
+    """Returns (session language, constrained LID candidates, whether to identify).
+    While the call expects a short answer (yes/no, cash figure, PIN) recognition is
+    locked to the session language: one-word replies are too short for reliable LID."""
+    st = conv.load(sid)
+    led = Ledger(STORE, st["group_id"])
+    extra = []
+    if st.get("member_id"):
+        extra.append(led.member(st["member_id"]).get("preferred_language"))
+    expecting_short = bool(st.get("pending")) or st.get("awaiting") in ("cash", "pin", "amount_keypad")
+    return (st["language"], asr.language_options(st["language"], led.group().get("enabled_languages", []), extra),
+            not expecting_short)
+
+
+@app.post("/api/sessions/{sid}/audio")
+async def audio_turn(sid: str, request: Request, identify: bool = True, authorization: str | None = Header(None)):
+    """Spoken input as raw 16 kHz mono PCM16 (or WAV). Used by automated spoken end-to-end tests."""
+    token = _auth(sid, authorization)
+    body = await request.body()
+    if body[:4] == b"RIFF":
+        body = tts.wav_to_pcm16k(body)
+    lang, opts, lid = _asr_options(sid)
+    res = await asr.transcribe_bytes(body, lang, opts, identify and lid)
+    if not res.text:
+        return {"asr": res.__dict__, "turn": None}
+    r = await asyncio.to_thread(conv.handle_text, sid, res.text, {"locale": res.locale, "confidence": res.confidence},
+                                token)
+    return {"asr": res.__dict__, "turn": await asyncio.to_thread(_turn_json, r)}
+
+
+class TtsReq(BaseModel):
+    text: str
+    locale: str
+    format: str = "mp3"
+
+
+@app.post("/api/tts")
+def tts_endpoint(body: TtsReq):
+    if body.locale not in registry.LOCALES or len(body.text) > 600:
+        raise HTTPException(400, "bad request")
+    a = tts.synthesize(body.text, body.locale, "pcm16k" if body.format == "pcm16k" else "mp3")
+    if not a.available:
+        raise HTTPException(503, a.reason or "tts unavailable")
+    return Response(a.data, media_type=a.mime)
+
+
+# ------------------------------------------------------------------ voice websocket
+@app.websocket("/ws/call")
+async def call(ws: WebSocket):
+    if ORIGIN_SECRET and ws.headers.get("x-origin-verify") != ORIGIN_SECRET:
+        await ws.close(code=4403)
+        return
+    await ws.accept()
+    sid = token = None
+    audio_q: asyncio.Queue | None = None
+    asr_task: asyncio.Task | None = None
+
+    async def send(obj):
+        await ws.send_text(json.dumps(obj, ensure_ascii=False))
+
+    async def run_turn(fn, *args):
+        r = await asyncio.to_thread(fn, *args)
+        await send({"type": "turn", **(await asyncio.to_thread(_turn_json, r))})
+
+    async def finish_asr(q: asyncio.Queue, lang: str, opts: list[str], identify: bool):
+        async def partial(text, loc):
+            await send({"type": "partial", "text": text, "locale": loc})
+        t0 = time.time()
+        res = await asr.transcribe(q, lang, opts, identify, partial)
+        await send({"type": "final", "text": res.text, "locale": res.locale, "confidence": res.confidence,
+                    "mode": res.mode, "options": res.options, "error": res.error, "latency_ms": int((time.time() - t0) * 1000)})
+        if res.text:
+            await run_turn(conv.handle_text, sid, res.text, {"locale": res.locale, "confidence": res.confidence}, token)
+        else:
+            await send({"type": "no_speech"})
+
+    try:
+        while True:
+            msg = await ws.receive()
+            if msg.get("type") == "websocket.disconnect":
+                break
+            if msg.get("bytes") is not None:
+                if audio_q is not None:
+                    await audio_q.put(msg["bytes"])
+                continue
+            data = json.loads(msg.get("text") or "{}")
+            kind = data.get("type")
+            if kind == "hello":
+                sid, token = data["session_id"], data["token"]
+                try:
+                    conv.load(sid, token)
+                except Exception:
+                    await send({"type": "error", "code": "auth"})
+                    await ws.close()
+                    return
+                await send({"type": "ready", "session": conv.public(conv.load(sid))})
+            elif not sid:
+                await send({"type": "error", "code": "hello_first"})
+            elif kind == "start":
+                lang, opts, lid = _asr_options(sid)
+                audio_q = asyncio.Queue()
+                identify = bool(data.get("identify", True)) and lid
+                asr_task = asyncio.create_task(finish_asr(audio_q, lang, opts, identify))
+                await send({"type": "listening", "language": lang, "options": opts if identify else [lang]})
+            elif kind == "stop":
+                if audio_q is not None:
+                    await audio_q.put(None)
+                    audio_q = None
+            elif kind == "speak_for_me":
+                # Demo aid: synthesise the line and stream it through the REAL Transcribe pipeline.
+                loc = data.get("locale") or conv.load(sid)["language"]
+                a = await asyncio.to_thread(tts.synthesize, data["text"], loc, "pcm16k")
+                if not a.available:
+                    await send({"type": "error", "code": "tts_unavailable"})
+                    continue
+                lang, opts, lid = _asr_options(sid)
+                q: asyncio.Queue = asyncio.Queue()
+                await send({"type": "listening", "language": lang, "options": opts if lid else [lang], "synthetic": True})
+                task = asyncio.create_task(finish_asr(q, lang, opts, lid))
+                for i in range(0, len(a.data), 3200):
+                    await q.put(a.data[i:i + 3200])
+                    await asyncio.sleep(0.05)
+                await q.put(None)
+                await task
+            elif kind == "text":
+                await run_turn(conv.handle_text, sid, data["text"], {"locale": data.get("locale")}, token)
+            elif kind == "keypad":
+                await run_turn(conv.handle_keypad, sid, str(data["key"])[:1], token)
+            elif kind == "language":
+                await run_turn(conv.set_language, sid, data["locale"], "selector", token)
+            elif kind == "ping":
+                await send({"type": "pong"})
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        log.exception("ws error")
+    finally:
+        if audio_q is not None:
+            await audio_q.put(None)
+        if asr_task:
+            try:
+                await asyncio.wait_for(asr_task, 10)
+            except Exception:
+                pass
+
+
+# ------------------------------------------------------------------ federation dashboard
+def _led(gid: str) -> Ledger:
+    if gid != GROUP_ID:
+        raise HTTPException(404, "group not found")
+    return Ledger(STORE, gid)
+
+
+@app.get("/api/groups")
+def groups():
+    led = Ledger(STORE, GROUP_ID)
+    g = led.group()
+    pos = led.group_position()
+    cur = led.current_meeting()
+    return {"groups": [{"group_id": GROUP_ID, "name": g["name"], "names": g["names"], "village": g["village"],
+                        "default_language": g["default_language"], "enabled_languages": g["enabled_languages"],
+                        **pos, "meeting_open": bool(cur)}]}
+
+
+@app.get("/api/groups/{gid}/overview")
+def overview(gid: str):
+    led = _led(gid)
+    g = led.group()
+    members = []
+    for m in led.members():
+        p = led.member_position(m["member_id"])
+        members.append({"member_id": m["member_id"], "names": m["names"], "preferred_language": m["preferred_language"],
+                        "savings_paise": p["savings_paise"], "loan_outstanding_paise": p["loan_outstanding_paise"]})
+    txns = sorted(led.txns(), key=lambda t: t["created_at"], reverse=True)
+    meetings = sorted(led.meetings(), key=lambda m: m["opened_at"], reverse=True)
+    loans = led.loans()
+    exceptions = [{"meeting_id": m["meeting_id"], "diff_paise": m.get("reconciliation_diff_paise"),
+                   "status": m.get("reconciliation")} for m in meetings
+                  if m.get("reconciliation") in ("EXCEPTION", "RECOUNT_REQUESTED")]
+    incomplete = [m["meeting_id"] for m in meetings if m["status"] == "OPEN"]
+    lang_mix: dict[str, int] = {}
+    for t in txns:
+        l = t.get("source_language") or "und"
+        if l not in ("und",):
+            lang_mix[l] = lang_mix.get(l, 0) + 1
+    return {"group": {k: g[k] for k in ("group_id", "name", "names", "village", "default_language",
+                                        "enabled_languages", "financial_configuration")},
+            "position": led.group_position(), "members": members, "transactions": txns[:200],
+            "meetings": meetings[:20], "loans": loans,
+            "pending_approvals": [l for l in loans if l["status"] == "PENDING_APPROVAL"],
+            "exceptions": exceptions, "incomplete_meetings": incomplete, "language_mix": lang_mix}
+
+
+@app.get("/api/groups/{gid}/audit")
+def audit(gid: str, limit: int = 200):
+    led = _led(gid)
+    ev = led.audit_events()
+    return {"events": list(reversed(ev))[:limit], "verification": led.verify_chain()}
+
+
+@app.get("/api/groups/{gid}/audit/verify")
+def audit_verify(gid: str):
+    return _led(gid).verify_chain()
+
+
+@app.get("/api/groups/{gid}/export.csv")
+def export(gid: str):
+    led = _led(gid)
+    names = {m["member_id"]: m["names"]["en-IN"] for m in led.members()}
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["txn_id", "created_at", "type", "member_id", "member_name", "amount_inr", "interest_inr",
+                "principal_inr", "meeting_id", "source_language", "reverses", "audit_hash"])
+    for t in led.txns():
+        w.writerow([t["txn_id"], t["created_at"], t["type"], t.get("member_id"), names.get(t.get("member_id"), ""),
+                    format_inr(t["amount_paise"]).replace("₹", ""),
+                    format_inr(t.get("interest_paise", 0)).replace("₹", ""),
+                    format_inr(t.get("principal_paise", 0)).replace("₹", ""), t.get("meeting_id"),
+                    t.get("source_language"), t.get("reverses", ""), t.get("audit_hash")])
+    return Response("﻿" + buf.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{gid}-ledger.csv"'})
+
+
+@app.get("/api/groups/{gid}/meetings/{mid}/report")
+def meeting_report(gid: str, mid: str):
+    led = _led(gid)
+    m = STORE.get(led.pk, f"MEETING#{mid}")
+    if not m:
+        raise HTTPException(404)
+    totals = m.get("totals") or led.meeting_totals(mid)
+    tx = [t for t in led.txns() if t.get("meeting_id") == mid]
+    return {"meeting": m, "totals": totals, "transactions": tx}
+
+
+@app.get("/api/demo/members")
+def demo_members():
+    """Fictional demo PINs, shown on the guided-demo screen."""
+    return {"members": [{"member_id": m[0], "name_en": m[2], "name_hi": m[1], "preferred_language": m[4],
+                         "pin": m[5]} for m in MEMBERS], "fictional": True}
+
+
+@app.post("/api/demo/reset")
+def demo_reset():
+    reset(STORE)
+    return {"ok": True}

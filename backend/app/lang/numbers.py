@@ -32,7 +32,7 @@ def normalize(text: str) -> str:
     s = unicodedata.normalize("NFC", text)
     s = "".join(_DIGIT_MAP.get(c, _ZW.get(c, c)) for c in s)
     s = re.sub(r"(?<=\d),(?=\d)", "", s)          # 1,500 -> 1500
-    s = s.replace("₹", " ₹ ")
+    s = s.replace("₹", " ₹ ").replace("৳", " ৳ ")
     s = re.sub(r"\brs\.?(?=\s|\d)", " rs ", s, flags=re.I)
     s = _PUNCT.sub(" ", s)
     s = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", s)      # keep decimal points only

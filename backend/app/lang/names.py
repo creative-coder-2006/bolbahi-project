@@ -79,7 +79,8 @@ class NameHit:
 
 
 class NameResolver:
-    THRESHOLD = 85
+    THRESHOLD = 85      # strong match
+    WEAK = 70           # lenient tier: only used when no strong name is present (read-back still confirms)
     AMBIGUITY_GAP = 6
 
     def __init__(self, members: list[MemberRef]):
@@ -100,21 +101,29 @@ class NameResolver:
         if tok_sk.startswith(name_sk) and len(name_sk) >= 3:
             return 95
         # Fuzzy only for name-length tokens; short function words ("my", "कत") never match.
-        if len(tok_sk) < 4 or abs(len(tok_sk) - len(name_sk)) > 2:
+        if len(tok_sk) < 3 or abs(len(tok_sk) - len(name_sk)) > 2:
             return 0
-        return fuzz.ratio(tok_sk, name_sk)
+        r = fuzz.ratio(tok_sk, name_sk)
+        if len(tok_sk) == 3 and r < 85:
+            return 0
+        return r
 
-    def find(self, tokens: list[str]) -> list[list[NameHit]]:
-        """For each token that looks like a member name returns ranked candidates."""
+    def find(self, tokens: list[str], weak: bool = False) -> list[list[NameHit]]:
+        """For each token that looks like a member name returns ranked candidates.
+        weak=True lowers the bar for ASR-garbled names (ரேகா heard as வேக) but demands a
+        clear winner; callers only use it when no strong name exists."""
         out = []
+        bar = self.WEAK if weak else self.THRESHOLD
         for ti, tok in enumerate(tokens):
             sk = skeleton(tok)
             best: dict[str, float] = {}
             for name_sk, mid in self.index:
                 s = self._score(sk, name_sk)
-                if s >= self.THRESHOLD and s > best.get(mid, 0):
+                if s >= bar and s > best.get(mid, 0):
                     best[mid] = s
             if best:
                 ranked = sorted((NameHit(mid, sc, ti) for mid, sc in best.items()), key=lambda h: -h.score)
+                if weak and ranked[0].score < self.THRESHOLD and len(ranked) > 1 and ranked[0].score - ranked[1].score < 10:
+                    continue
                 out.append(ranked)
         return out

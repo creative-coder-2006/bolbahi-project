@@ -4,50 +4,348 @@
   "nativeName": "English",
   "script": "Latin",
   "tier": "primary",
-  "asr": {"provider": "amazon-transcribe", "code": "en-IN", "streaming": true, "numberTranscription": true},
-  "tts": {"provider": "amazon-polly", "voice": "Kajal", "engine": "neural", "pollyLanguageCode": "en-IN"},
+  "asr": {
+    "provider": "amazon-transcribe",
+    "code": "en-IN",
+    "streaming": true,
+    "numberTranscription": true
+  },
+  "tts": {
+    "provider": "amazon-polly",
+    "voice": "Kajal",
+    "engine": "neural",
+    "pollyLanguageCode": "en-IN"
+  },
   "numbers": {
-    "zero": ["zero"],
-    "units": ["one","two","three","four","five","six","seven","eight","nine"],
-    "teens": ["ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"],
-    "tens": ["twenty","thirty","forty|fourty","fifty","sixty","seventy","eighty","ninety"],
-    "hundred": ["hundred","hundreds"],
-    "thousand": ["thousand","thousands"],
-    "lakh": ["lakh","lakhs","lac","lacs"],
-    "crore": ["crore","crores"],
-    "fractionWords": {"half": "1/2"},
+    "zero": [
+      "zero"
+    ],
+    "units": [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five",
+      "six",
+      "seven",
+      "eight",
+      "nine"
+    ],
+    "teens": [
+      "ten",
+      "eleven",
+      "twelve",
+      "thirteen",
+      "fourteen",
+      "fifteen",
+      "sixteen",
+      "seventeen",
+      "eighteen",
+      "nineteen"
+    ],
+    "tens": [
+      "twenty",
+      "thirty",
+      "forty|fourty",
+      "fifty",
+      "sixty",
+      "seventy",
+      "eighty",
+      "ninety"
+    ],
+    "hundred": [
+      "hundred",
+      "hundreds"
+    ],
+    "thousand": [
+      "thousand",
+      "thousands"
+    ],
+    "lakh": [
+      "lakh",
+      "lakhs",
+      "lac",
+      "lacs"
+    ],
+    "crore": [
+      "crore",
+      "crores"
+    ],
+    "fractionWords": {
+      "half": "1/2"
+    },
     "fractionPrefixes": {}
   },
-  "currency": {"words": ["rupees","rupee","rs","inr","bucks"], "speak": "rupees"},
-  "keywords": {
-    "start_meeting": ["start meeting","start the meeting","begin meeting","open meeting","start today's meeting"],
-    "close_meeting": ["close meeting","close the meeting","end meeting","end the meeting","finish meeting","seal the meeting"],
-    "saving": ["saving","savings","deposit","deposited","saved"],
-    "repayment": ["repay","repaid","repayment","instalment","installment","emi","paid back","returned"],
-    "loan_request": ["needs a loan","need a loan","wants a loan","want a loan","loan request","requests a loan","asking for a loan","asks for a loan","apply for loan"],
-    "loan": ["loan","credit","borrow"],
-    "attendance": ["attendance","who is present","present today","roll call"],
-    "absent": ["absent","not present","did not come","didn't come"],
-    "everyone": ["everyone","everybody","all members","all of them","all"],
-    "everyone_else": ["everyone else","all others","the rest","rest of them","others"],
-    "cash_count": ["cash","cash box","counted","count is","in the box"],
-    "balance": ["balance","my savings","my loan","how much do i have","my account","how much is left","outstanding"],
-    "summary": ["summary","total today","today's total","report"],
-    "group_status": ["group status","group position","status of the group"],
-    "yes": ["yes","yeah","yep","correct","right","okay","ok","confirm","sure","haan"],
-    "no": ["no","nope","wrong","cancel","not correct","nahin"],
-    "correction": ["correction","correct it","change it","mistake","not that","i meant","actually"],
-    "approve": ["approve","approved","accept","sanction","passed"],
-    "reject": ["reject","rejected","decline","denied"],
-    "help": ["help","what can i say","options","menu"],
-    "goodbye": ["goodbye","bye","hang up","that's all","thank you bye"],
-    "months": ["months","month"],
-    "purpose": ["for"],
-    "speak_in": ["speak in","talk in","switch to","in english please","change language to"]
+  "currency": {
+    "words": [
+      "rupees",
+      "rupee",
+      "rs",
+      "inr",
+      "bucks"
+    ],
+    "speak": "rupees"
   },
-  "languageNames": {"hi-IN": ["hindi"], "en-IN": ["english"], "kn-IN": ["kannada"], "te-IN": ["telugu"], "ta-IN": ["tamil"], "bn-IN": ["bengali","bangla"], "gu-IN": ["gujarati"], "ml-IN": ["malayalam"], "mr-IN": ["marathi"], "or-IN": ["odia","oriya"], "pa-IN": ["punjabi"]},
-  "purposes": {"agriculture": ["farming","seeds","fertiliser","fertilizer","agriculture","crop"], "livestock": ["goat","cow","buffalo","cattle","livestock"], "business": ["shop","business","tailoring","stall"], "education": ["school","education","fees","studies"], "health": ["hospital","medicine","treatment","health"], "home": ["house","home","repair"]},
-  "purposeNames": {"agriculture": "farming", "livestock": "livestock", "business": "business", "education": "education", "health": "health", "home": "home", "other": "other needs"},
+  "keywords": {
+    "start_meeting": [
+      "start meeting",
+      "start the meeting",
+      "begin meeting",
+      "open meeting",
+      "start today's meeting"
+    ],
+    "close_meeting": [
+      "close meeting",
+      "close the meeting",
+      "end meeting",
+      "end the meeting",
+      "finish meeting",
+      "seal the meeting"
+    ],
+    "saving": [
+      "saving",
+      "savings",
+      "deposit",
+      "deposited",
+      "saved"
+    ],
+    "repayment": [
+      "repay",
+      "repaid",
+      "repayment",
+      "instalment",
+      "installment",
+      "emi",
+      "paid back",
+      "returned"
+    ],
+    "loan_request": [
+      "needs a loan",
+      "need a loan",
+      "wants a loan",
+      "want a loan",
+      "loan request",
+      "requests a loan",
+      "asking for a loan",
+      "asks for a loan",
+      "apply for loan"
+    ],
+    "loan": [
+      "loan",
+      "credit",
+      "borrow"
+    ],
+    "attendance": [
+      "attendance",
+      "who is present",
+      "present today",
+      "roll call"
+    ],
+    "absent": [
+      "absent",
+      "not present",
+      "did not come",
+      "didn't come"
+    ],
+    "everyone": [
+      "everyone",
+      "everybody",
+      "all members",
+      "all of them",
+      "all"
+    ],
+    "everyone_else": [
+      "everyone else",
+      "all others",
+      "the rest",
+      "rest of them",
+      "others"
+    ],
+    "cash_count": [
+      "cash",
+      "cash box",
+      "counted",
+      "count is",
+      "in the box"
+    ],
+    "balance": [
+      "balance",
+      "my savings",
+      "my loan",
+      "how much do i have",
+      "my account",
+      "how much is left",
+      "outstanding"
+    ],
+    "summary": [
+      "summary",
+      "total today",
+      "today's total",
+      "report"
+    ],
+    "group_status": [
+      "group status",
+      "group position",
+      "status of the group"
+    ],
+    "yes": [
+      "yes",
+      "yeah",
+      "yep",
+      "correct",
+      "right",
+      "okay",
+      "ok",
+      "confirm",
+      "sure",
+      "haan",
+      "yes please",
+      "that is correct"
+    ],
+    "no": [
+      "no",
+      "nope",
+      "wrong",
+      "cancel",
+      "not correct",
+      "nahin"
+    ],
+    "correction": [
+      "correction",
+      "correct it",
+      "change it",
+      "mistake",
+      "not that",
+      "i meant",
+      "actually"
+    ],
+    "approve": [
+      "approve",
+      "approved",
+      "accept",
+      "sanction",
+      "passed"
+    ],
+    "reject": [
+      "reject",
+      "rejected",
+      "decline",
+      "denied"
+    ],
+    "help": [
+      "help",
+      "what can i say",
+      "options",
+      "menu"
+    ],
+    "goodbye": [
+      "goodbye",
+      "bye",
+      "hang up",
+      "that's all",
+      "thank you bye"
+    ],
+    "months": [
+      "months",
+      "month"
+    ],
+    "purpose": [
+      "for"
+    ],
+    "speak_in": [
+      "speak in",
+      "talk in",
+      "switch to",
+      "in english please",
+      "change language to"
+    ]
+  },
+  "languageNames": {
+    "hi-IN": [
+      "hindi"
+    ],
+    "en-IN": [
+      "english"
+    ],
+    "kn-IN": [
+      "kannada"
+    ],
+    "te-IN": [
+      "telugu"
+    ],
+    "ta-IN": [
+      "tamil"
+    ],
+    "bn-IN": [
+      "bengali",
+      "bangla"
+    ],
+    "gu-IN": [
+      "gujarati"
+    ],
+    "ml-IN": [
+      "malayalam"
+    ],
+    "mr-IN": [
+      "marathi"
+    ],
+    "or-IN": [
+      "odia",
+      "oriya"
+    ],
+    "pa-IN": [
+      "punjabi"
+    ]
+  },
+  "purposes": {
+    "agriculture": [
+      "farming",
+      "seeds",
+      "fertiliser",
+      "fertilizer",
+      "agriculture",
+      "crop"
+    ],
+    "livestock": [
+      "goat",
+      "cow",
+      "buffalo",
+      "cattle",
+      "livestock"
+    ],
+    "business": [
+      "shop",
+      "business",
+      "tailoring",
+      "stall"
+    ],
+    "education": [
+      "school",
+      "education",
+      "fees",
+      "studies"
+    ],
+    "health": [
+      "hospital",
+      "medicine",
+      "treatment",
+      "health"
+    ],
+    "home": [
+      "house",
+      "home",
+      "repair"
+    ]
+  },
+  "purposeNames": {
+    "agriculture": "farming",
+    "livestock": "livestock",
+    "business": "business",
+    "education": "education",
+    "health": "health",
+    "home": "home",
+    "other": "other needs"
+  },
   "messages": {
     "greet_meeting": "Namaste! This is BolBahi for {group}. Say 'start meeting' to begin.",
     "greet_member": "Namaste! Welcome to BolBahi. Please enter your four-digit PIN on the keypad.",
