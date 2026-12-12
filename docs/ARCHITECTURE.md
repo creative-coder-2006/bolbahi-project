@@ -17,12 +17,14 @@ flowchart LR
   subgraph Fargate["ECS Fargate task (ap-south-1)"]
     API["FastAPI<br/>Conversation State Manager"]
     TTS2["Indic TTS sidecar<br/>Meta MMS-TTS (VITS) × 9 languages"]
+    LLM["LLM sidecar (llama.cpp)<br/>Qwen2.5-3B-Instruct GGUF"]
   end
 
   API -->|PCM stream, constrained LID| TR["Amazon Transcribe Streaming<br/>11 locales"]
   API -->|hi-IN, en-IN| POLLY["Amazon Polly<br/>Kajal (neural)"]
   API -->|kn te ta bn gu ml mr or pa| TTS2
   API -.->|only when lexicon unsure;<br/>amount + identity guards| BR["Amazon Bedrock<br/>Claude Haiku 4.5 (in.* profile)"]
+  API -.->|if Bedrock unavailable;<br/>English via Amazon Translate;<br/>same guards| LLM
   API --> DDB[("DynamoDB single table<br/>KMS CMK, PITR")]
   SM["Secrets Manager"] --> API
   EB["EventBridge (hourly)"] --> L["Lambda: audit-chain verifier"] --> DDB
@@ -63,7 +65,7 @@ Reply audio: self-hosted MMS-TTS (Kannada) → WAV → browser
 | ASR Provider Adapter + Language Identification | `backend/app/voice/asr.py`, `backend/app/main.py::_asr_options` |
 | Text Normalisation | `backend/app/lang/numbers.py::normalize` |
 | Financial Lexicon Registry | `packs/*.json` → `keywords`, `numbers`, `currency`, `purposes` |
-| Intent Extraction | `backend/app/nlu/intent.py` (deterministic), `backend/app/nlu/bedrock.py` (guarded LLM fallback) |
+| Intent Extraction | `backend/app/nlu/intent.py` (deterministic), `backend/app/nlu/bedrock.py` and `backend/app/nlu/local_llm.py` (guarded LLM fallbacks: Bedrock, else self-hosted) |
 | Deterministic Financial Engine | `backend/app/engine/ledger.py` (language-neutral, integer paise) |
 | Localisation Service | `packs/*.json → messages`, `frontend/src/lib/i18n.ts` |
 | TTS Provider Adapter | `backend/app/voice/tts.py`, `tts-service/app.py` |

@@ -22,7 +22,7 @@ from .engine.ledger import Ctx, EngineError, Ledger, now_iso
 from .lang import registry
 from .lang.names import MemberRef, NameResolver
 from .lang.numbers import format_inr, speak_amount, to_words
-from .nlu import bedrock
+from .nlu import bedrock, local_llm
 from .nlu.intent import Intent, parse
 from .voice import translate
 from .seed import GROUP_ID, pin_hash
@@ -321,8 +321,18 @@ class Conversation:
 
     # ------------------------------------------------------------ helpers
     def _llm_assist(self, intent: Intent, led: Ledger) -> Intent | None:
-        roster = [{"member_id": m["member_id"], "all_names": sorted(set(m["names"].values()))} for m in led.members()]
+        """Bedrock if the account has it; else the self-hosted open model (English via Amazon Translate)."""
+        members = led.members()
+        roster = [{"member_id": m["member_id"], "all_names": sorted(set(m["names"].values()) | set(m.get("aliases", [])))}
+                  for m in members]
         out = bedrock.extract(intent.transcript_original, intent.source_language, roster, intent.numbers)
+        provider = f"bedrock:{bedrock.MODEL_ID}"
+        if out is None and local_llm.URL:
+            for r, m in zip(roster, members):
+                r["label"] = f"{m['names'].get('en-IN') or r['all_names'][0]} ({m['names'].get('hi-IN', '')})"
+            english = translate.to_english(intent.transcript_original, intent.source_language)
+            out = local_llm.extract(intent.transcript_original, english, roster, intent.numbers)
+            provider = f"self-hosted:{local_llm.MODEL_ID}"
         if not out or out["intent"] == "UNKNOWN":
             return None
         it = Intent(out["intent"], intent.source_language, intent.transcript_original, intent.transcript_normalised,
@@ -330,7 +340,8 @@ class Conversation:
                     amount_paise=out.get("amount_paise"), months=out.get("months"),
                     target_language=out.get("target_language"), confidence=0.7,
                     requires_clarification=out.get("requires_clarification", False),
-                    clarification=out.get("clarification"), numbers=intent.numbers, provider=f"bedrock:{bedrock.MODEL_ID}")
+                    absent=out.get("absent", []), clarification=out.get("clarification"), numbers=intent.numbers,
+                    provider=provider)
         if it.intent == "RECORD_SAVING" and not it.entries and it.member_id and it.amount_paise:
             it.entries = [{"member_id": it.member_id, "amount_paise": it.amount_paise}]
         return it

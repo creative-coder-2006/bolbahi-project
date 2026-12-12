@@ -5,7 +5,7 @@ instance downloads the CDK source asset from S3, builds both images (the Indic T
 image bakes the open-weight models in), pushes to ECR, uploads its log to S3 and
 terminates itself (InstanceInitiatedShutdownBehavior=terminate).
 
-Usage: python scripts/build_images.py --tag v1 [--targets backend,tts]
+Usage: python scripts/build_images.py --tag v1 [--targets backend,tts,llm]
 """
 import argparse
 import json
@@ -43,6 +43,10 @@ unzip -q src.zip
 aws ecr get-login-password --region ap-south-1 | docker login --username AWS --password-stdin {registry}
 if echo "{a.targets}" | grep -q backend; then
   docker build -t {out['BackendRepoUri']}:{a.tag} backend && docker push {out['BackendRepoUri']}:{a.tag}
+fi
+upload
+if echo "{a.targets}" | grep -q llm; then
+  docker build -t {out['LlmRepoUri']}:{a.tag} llm-service && docker push {out['LlmRepoUri']}:{a.tag}
 fi
 upload
 if echo "{a.targets}" | grep -q tts; then

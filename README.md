@@ -19,7 +19,7 @@ Scaler × Wispr Flow *India Runs on Voice* competition.
   record (tested). Money is integer paise, never a float; interest is integer basis points.
 * **The AI never touches the money.** Speech becomes a *proposal*; deterministic code validates it, reads it back
   in the user's language and waits for an explicit "yes" (voice or keypad) before a single atomic DynamoDB write.
-  Amounts are parsed by a deterministic number grammar, and the optional Bedrock fallback must reproduce a number that
+  Amounts are parsed by a deterministic number grammar, and the LLM fallback (Bedrock, or a self-hosted open model) must reproduce a number that
   grammar actually heard ("amount guard").
 * **Code-switching** ("Rekha ne hundred rupees savings mein jama kiye", "ಮೀನಾ ಎರಡು ಸಾವಿರ ರೂಪಾಯಿ loan ಕೇಳಿದ್ದಾರೆ") works
   because every pack's vocabulary is active at once and names are matched script-independently.
@@ -48,7 +48,7 @@ All runtime services run on AWS in **ap-south-1 (Mumbai)**. Details and diagrams
 | Frontend | React + TypeScript + Vite + Tailwind, Noto fonts for all 10 scripts (self-hosted); served by the API container behind API Gateway (S3 + CloudFront path ready once the account is verified for CloudFront) |
 | Voice transport | HTTPS per-utterance upload via API Gateway HTTP API → VPC link → internal ALB → ECS Fargate (WebSocket streaming with live captions when served via CloudFront or locally) |
 | Speech recognition | Amazon Transcribe Streaming, constrained language identification (≤ 5 candidates) |
-| Understanding | Deterministic multilingual lexicon parser; Amazon Bedrock (Claude Haiku 4.5) guarded fallback |
+| Understanding | Deterministic multilingual lexicon parser; guarded LLM fallback: Amazon Bedrock (Claude Haiku 4.5) when available, else self-hosted Qwen2.5-3B (llama.cpp sidecar) reading Amazon Translate's English |
 | Speech output | Amazon Polly *Kajal* (hi-IN, en-IN) + self-hosted Meta MMS-TTS sidecar for the other 9 languages |
 | Data | DynamoDB single table, KMS customer-managed key, PITR, idempotency keys |
 | Background | EventBridge → Lambda audit-chain verifier → CloudWatch alarm → SNS |
@@ -61,7 +61,7 @@ All runtime services run on AWS in **ap-south-1 (Mumbai)**. Details and diagrams
 backend/            FastAPI app, financial engine, language packs, NLU, voice adapters, 193 tests
   app/lang/packs/   11 language packs (JSON)
   app/engine/       ledger.py: deterministic, language-neutral accounting + audit chain
-  app/nlu/          intent.py (lexicon), bedrock.py (guarded fallback)
+  app/nlu/          intent.py (lexicon), bedrock.py + local_llm.py (guarded fallbacks)
   app/voice/        asr.py (Transcribe streaming), tts.py (Polly + Indic TTS)
   app/conversation.py  durable state machine (read-back → confirm → commit)
 tts-service/        self-hosted Indic TTS (MMS-TTS, 9 languages) container
@@ -100,6 +100,6 @@ python ../scripts/capability_report.py ../tmp/spoken_deployed.json
 
 ## Limitations
 
-See [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md). In short: Bedrock is blocked on this account (the
-deterministic path carries production), spoken tests use synthetic voices, the MMS voices are non-commercial,
+See [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md). In short: Bedrock is blocked on this account (a
+self-hosted open model is the fallback instead), spoken tests use synthetic voices, the MMS voices are non-commercial,
 Cognito is not yet in front of the dashboard, and dialects are not claimed.

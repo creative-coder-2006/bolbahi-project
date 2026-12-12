@@ -29,7 +29,7 @@ export default function Languages() {
                   <td className="p-3"><div lang={l.locale} className="text-lg font-semibold">{l.nativeName}</div><div className="text-xs text-white/50">{l.englishName} · {l.locale} · {l.script}</div></td>
                   <td className="pt-3 text-xs">{l.tier}</td>
                   <td className="pt-3 text-xs">Amazon Transcribe<br /><span className="font-mono">{l.asr.code}</span>{l.asr.numberTranscription ? " · numerals" : " · words"}</td>
-                  <td className="pt-3 text-xs">Lexicon parser<br /><span className="text-white/50">{l.nlu.keywords} terms · Bedrock fallback</span></td>
+                  <td className="pt-3 text-xs">Lexicon parser<br /><span className="text-white/50">{l.nlu.keywords} terms · open-model fallback (self-hosted)</span></td>
                   <td className="pt-3 text-xs">{l.tts.provider === "amazon-polly" ? <>Amazon Polly<br /><span className="font-mono">{l.tts.voice} ({l.tts.engine})</span></> : <>Self-hosted MMS-TTS<br /><span className="font-mono">{l.tts.model}</span></>}</td>
                   <td className="pt-3">{badge(tests.unit_passed === tests.unit_total && tests.unit_total > 0, `${tests.unit_passed}/${tests.unit_total}`, tests.unit_total ? `${tests.unit_passed}/${tests.unit_total}` : "—")}</td>
                   <td className="pt-3 text-xs">{badge(tests.spoken_e2e, "pass", tests.spoken_e2e === false ? "fail" : "—")}{tests.heard && <div className="mt-1 max-w-[220px] text-white/50" lang={l.locale}>“{tests.heard}”</div>}</td>

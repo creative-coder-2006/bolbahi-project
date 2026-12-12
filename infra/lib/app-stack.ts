@@ -29,6 +29,7 @@ import * as apigwInt from "aws-cdk-lib/aws-apigatewayv2-integrations";
 export interface AppProps extends cdk.StackProps {
   imageTag: string;
   ttsImageTag: string;
+  llmImageTag?: string;   // set -> self-hosted LLM sidecar (task grows to 4 vCPU / 10 GB)
   originSecret: string;
   alertEmail: string;
   monthlyBudgetUsd: number;
@@ -85,7 +86,8 @@ export class BolBahiAppStack extends cdk.Stack {
     const logGroup = new logs.LogGroup(this, "Logs", { logGroupName: "/bolbahi/app", retention: logs.RetentionDays.ONE_MONTH,
       encryptionKey: key, removalPolicy: cdk.RemovalPolicy.DESTROY });
 
-    const task = new ecs.FargateTaskDefinition(this, "Task", { cpu: 2048, memoryLimitMiB: 6144,
+    const withLlm = !!props.llmImageTag;
+    const task = new ecs.FargateTaskDefinition(this, "Task", { cpu: withLlm ? 4096 : 2048, memoryLimitMiB: withLlm ? 10240 : 6144,
       runtimePlatform: { cpuArchitecture: ecs.CpuArchitecture.X86_64, operatingSystemFamily: ecs.OperatingSystemFamily.LINUX } });
     table.grantReadWriteData(task.taskRole);
     task.taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
@@ -119,6 +121,19 @@ export class BolBahiAppStack extends cdk.Stack {
       essential: true,
     });
     api.addContainerDependencies({ container: tts, condition: ecs.ContainerDependencyCondition.START });
+    if (withLlm) {
+      // Qwen2.5-3B-Instruct (GGUF Q4_K_M) on llama.cpp: intent fallback that keeps everything inside the account.
+      const llmRepo = ecr.Repository.fromRepositoryName(this, "LlmRepo", "bolbahi-llm");
+      const llm = task.addContainer("llm", {
+        image: ecs.ContainerImage.fromEcrRepository(llmRepo, props.llmImageTag!), memoryReservationMiB: 3072,
+        logging: ecs.LogDrivers.awsLogs({ logGroup, streamPrefix: "llm" }), portMappings: [{ containerPort: 8090 }],
+        environment: { LLAMA_ARG_THREADS: "2" },
+        essential: false,   // if it dies, the lexicon parser keeps the line working
+      });
+      api.addEnvironment("LOCAL_LLM_URL", "http://127.0.0.1:8090");
+      api.addEnvironment("LOCAL_LLM_MODEL", "qwen2.5-3b-instruct-q4_k_m");
+      api.addContainerDependencies({ container: llm, condition: ecs.ContainerDependencyCondition.START });
+    }
 
     const albSg = new ec2.SecurityGroup(this, "AlbSg", { vpc, description: "BolBahi ALB" });
     const linkSg = new ec2.SecurityGroup(this, "VpcLinkSg", { vpc, description: "API Gateway VPC link" });

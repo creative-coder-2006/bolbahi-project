@@ -20,6 +20,7 @@ new BolBahiAppStack(app, "BolBahiApp", {
   env, description: "BolBahi multilingual voice-first SHG financial OS",
   imageTag: app.node.tryGetContext("imageTag") || "latest",
   ttsImageTag: app.node.tryGetContext("ttsImageTag") || app.node.tryGetContext("imageTag") || "latest",
+  llmImageTag: app.node.tryGetContext("llmImageTag"),
   originSecret,
   alertEmail: app.node.tryGetContext("alertEmail") || "bolbahi.project@gmail.com",
   monthlyBudgetUsd: Number(app.node.tryGetContext("budgetUsd") || 60),

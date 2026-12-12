@@ -12,6 +12,7 @@ import * as path from "path";
 export class BolBahiBuildStack extends cdk.Stack {
   public readonly backendRepo: ecr.Repository;
   public readonly ttsRepo: ecr.Repository;
+  public readonly llmRepo: ecr.Repository;
 
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
@@ -22,6 +23,11 @@ export class BolBahiBuildStack extends cdk.Stack {
     });
     this.ttsRepo = new ecr.Repository(this, "TtsRepo", {
       repositoryName: "bolbahi-indic-tts", imageScanOnPush: true, lifecycleRules: lifecycle,
+      removalPolicy: cdk.RemovalPolicy.DESTROY, emptyOnDelete: true,
+    });
+    // Self-hosted open-weight LLM (llama.cpp server + baked GGUF model), used when Bedrock is unavailable.
+    this.llmRepo = new ecr.Repository(this, "LlmRepo", {
+      repositoryName: "bolbahi-llm", imageScanOnPush: true, lifecycleRules: [{ maxImageCount: 2, description: "keep last 2" }],
       removalPolicy: cdk.RemovalPolicy.DESTROY, emptyOnDelete: true,
     });
 
@@ -68,6 +74,7 @@ export class BolBahiBuildStack extends cdk.Stack {
       description: "One-shot BolBahi image builder" });
     this.backendRepo.grantPullPush(builderRole);
     this.ttsRepo.grantPullPush(builderRole);
+    this.llmRepo.grantPullPush(builderRole);
     source.grantRead(builderRole);
     logs.grantWrite(builderRole);
     const profile = new iam.CfnInstanceProfile(this, "BuilderProfile", { roles: [builderRole.roleName] });
@@ -76,6 +83,7 @@ export class BolBahiBuildStack extends cdk.Stack {
     new cdk.CfnOutput(this, "BuildLogBucket", { value: logs.bucketName });
     new cdk.CfnOutput(this, "BackendRepoUri", { value: this.backendRepo.repositoryUri });
     new cdk.CfnOutput(this, "TtsRepoUri", { value: this.ttsRepo.repositoryUri });
+    new cdk.CfnOutput(this, "LlmRepoUri", { value: this.llmRepo.repositoryUri });
     new cdk.CfnOutput(this, "BuildProject", { value: project.projectName });
     new cdk.CfnOutput(this, "SourceBucket", { value: source.s3BucketName });
     new cdk.CfnOutput(this, "SourceKey", { value: source.s3ObjectKey });

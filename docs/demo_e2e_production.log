@@ -1,46 +1,46 @@
 🗣 [hi-IN] बैठक शुरू करो, सुनीता आज नहीं आई
    heard[hi-IN]: बैठक शुरू करो सुनीता आज नहीं आई।
-   → AWAITING_CONFIRMATION START_MEETING | बैठक शुरू हो गई। 5 में से 4 सदस्य मौजूद हैं। अनुपस्थित: सुनीता। क्या यह सही है? हाँ के लिए 1, नहीं के लिए 0 दबाइए।  (2.9s, voice=Kajal)
+   → AWAITING_CONFIRMATION START_MEETING | बैठक शुरू हो गई। 5 में से 4 सदस्य मौजूद हैं। अनुपस्थित: सुनीता। क्या यह सही है? हाँ के लिए 1, नहीं के लिए 0 दबाइए।  (2.8s, voice=Kajal)
   ✅ attendance read back, not assumed
 ⌨  keypad 1 → COMMITTED | हो गया, दर्ज कर लिया। अब बचत बोलिए, जैसे: रेखा ने सौ रुपये जमा किए।
   ✅ attendance confirmed: 4 of 5 present, Sunita absent
 🗣 [hi-IN] रेखा ने सौ रुपये बचत जमा किए
    heard[hi-IN]: रेखा ने ₹100 बचत जमा किए।
-   → AWAITING_CONFIRMATION RECORD_SAVING | रेखा ने ₹100 बचत जमा किए। क्या यह सही है? हाँ के लिए 1, नहीं के लिए 0 दबाइए।  (1.2s, voice=Kajal)
+   → AWAITING_CONFIRMATION RECORD_SAVING | रेखा ने ₹100 बचत जमा किए। क्या यह सही है? हाँ के लिए 1, नहीं के लिए 0 दबाइए।  (1.6s, voice=Kajal)
   ✅ Hindi saving read back, awaiting confirmation
 🗣 [hi-IN] हाँ, सही है
    heard[hi-IN]: हाँ, सही है।
-   → AWAITING_CONFIRMATION YES | कृपया कीपैड पर हाँ के लिए 1 या नहीं के लिए 0 दबाइए।  (1.4s, voice=Kajal)
+   → AWAITING_CONFIRMATION YES | कृपया कीपैड पर हाँ के लिए 1 या नहीं के लिए 0 दबाइए।  (1.3s, voice=Kajal)
   ✅ spoken yes does not commit
 ⌨  keypad 1 → COMMITTED | हो गया, दर्ज कर लिया। अगली बचत या किस्त बोलिए।
   ✅ keypad 1 commits the Hindi saving
   ✅ switched to Kannada; meeting still open
 🗣 [kn-IN] ಮೀನಾ ಇನ್ನೂರು ರೂಪಾಯಿ ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದರು
    heard[kn-IN]: ಮೀನಾ ಇನ್ನೂರು ರೂಪಾಯಿ ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದರು.
-   → AWAITING_CONFIRMATION RECORD_SAVING | ಮೀನಾ ಅವರು ₹200 ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದ್ದಾರೆ. ಇದು ಸರಿಯೇ? ಹೌದು ಎಂದರೆ 1, ಇಲ್ಲ ಎಂದರೆ 0 ಒತ್ತಿ.  (7.5s, voice=facebook/mms-tts-kan)
+   → AWAITING_CONFIRMATION RECORD_SAVING | ಮೀನಾ ಅವರು ₹200 ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದ್ದಾರೆ. ಇದು ಸರಿಯೇ? ಹೌದು ಎಂದರೆ 1, ಇಲ್ಲ ಎಂದರೆ 0 ಒತ್ತಿ.  (4.8s, voice=facebook/mms-tts-kan)
 ⌨  keypad 1 → COMMITTED | ಆಯಿತು, ದಾಖಲಿಸಲಾಗಿದೆ. ಮುಂದಿನ ಉಳಿತಾಯ ಅಥವಾ ಕಂತು ಹೇಳಿ.
   ✅ keypad 1 commits the Kannada saving
 🗣 [kn-IN] ಸುನೀತಾ ಸಾವಿರ ರೂಪಾಯಿ ಕಂತು ಕಟ್ಟಿದ್ದಾರೆ
    heard[kn-IN]: ಸುನೀತಾ ಸಾವಿರ ರೂಪಾಯಿ ಕಂತು ಕಟ್ಟಿದ್ದಾರೆ,
-   → AWAITING_CONFIRMATION RECORD_REPAYMENT | ಸುನೀತಾ ಅವರು ₹1,000 ಕಂತು ಕಟ್ಟಿದ್ದಾರೆ: ₹120 ಬಡ್ಡಿ ಮತ್ತು ₹880 ಅಸಲು. ಉಳಿದ ಸಾಲ ₹5,120. ಇದು ಸರಿಯೇ? ಹೌದು ಎಂದರೆ 1, ಇಲ್ಲ ಎಂದರೆ 0 ಒತ್ತಿ.  (17.3s, voice=facebook/mms-tts-kan)
+   → AWAITING_CONFIRMATION RECORD_REPAYMENT | ಸುನೀತಾ ಅವರು ₹1,000 ಕಂತು ಕಟ್ಟಿದ್ದಾರೆ: ₹120 ಬಡ್ಡಿ ಮತ್ತು ₹880 ಅಸಲು. ಉಳಿದ ಸಾಲ ₹5,120. ಇದು ಸರಿಯೇ? ಹೌದು ಎಂದರೆ 1, ಇಲ್ಲ ಎಂದರೆ 0 ಒತ್ತಿ.  (6.1s, voice=facebook/mms-tts-kan)
   ✅ repayment split ₹120 interest + ₹880 principal
 ⌨  keypad 1 → COMMITTED | ಆಯಿತು, ದಾಖಲಿಸಲಾಗಿದೆ. ಮುಂದಿನ ಉಳಿತಾಯ ಅಥವಾ ಕಂತು ಹೇಳಿ.
 🗣 [kn-IN] ಪೆಟ್ಟಿಗೆಯ ನಗದು ಎಣಿಕೆ ಮಾಡಿ
    heard[kn-IN]: ಪೆಟ್ಟಿಗೆಯ ನದದು ಎಣಿಕೆ ಮಾಡಿ,
-   → COMMITTED CASH_PROMPT | ದಯವಿಟ್ಟು ಪೆಟ್ಟಿಗೆಯ ನಗದು ಎಣಿಸಿ ಒಟ್ಟು ಮೊತ್ತ ಹೇಳಿ.  (1.1s, voice=facebook/mms-tts-kan)
+   → COMMITTED CASH_PROMPT | ದಯವಿಟ್ಟು ಪೆಟ್ಟಿಗೆಯ ನಗದು ಎಣಿಸಿ ಒಟ್ಟು ಮೊತ್ತ ಹೇಳಿ.  (1.8s, voice=facebook/mms-tts-kan)
 🗣 [kn-IN] ಹದಿನೈದು ಸಾವಿರ ರೂಪಾಯಿ
    heard[kn-IN]: ಹದಿನೈದು ಸಾವಿರ ರೂಪಾಯಿ,
-   → COMMITTED CASH_COUNT | ಪೆಟ್ಟಿಗೆಯಲ್ಲಿ ₹16,300 ಇರಬೇಕು, ಆದರೆ ನೀವು ₹15,000 ಎಣಿಸಿದ್ದೀರಿ. ₹1,300 ವ್ಯತ್ಯಾಸ ಇದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಎಣಿಸಿ.  (9.3s, voice=facebook/mms-tts-kan)
+   → COMMITTED CASH_COUNT | ಪೆಟ್ಟಿಗೆಯಲ್ಲಿ ₹16,300 ಇರಬೇಕು, ಆದರೆ ನೀವು ₹15,000 ಎಣಿಸಿದ್ದೀರಿ. ₹1,300 ವ್ಯತ್ಯಾಸ ಇದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಎಣಿಸಿ.  (4.2s, voice=facebook/mms-tts-kan)
   ✅ wrong count → recount requested (−₹1,300)
 🗣 [kn-IN] ಹದಿನಾರು ಸಾವಿರದ ಮುನ್ನೂರು ರೂಪಾಯಿ
    heard[kn-IN]: ಹದಿನಾರು ಸಾವಿರದ ಮುನ್ನೂರು ರೂಪಾಯಿ
-   → COMMITTED CASH_COUNT | ನಗದು ಸರಿಯಾಗಿದೆ: ₹16,300. ಈಗ ಸಾರಾಂಶ ಕೇಳಬಹುದು ಅಥವಾ ಸಭೆ ಮುಗಿಸಬಹುದು.  (7.0s, voice=facebook/mms-tts-kan)
+   → COMMITTED CASH_COUNT | ನಗದು ಸರಿಯಾಗಿದೆ: ₹16,300. ಈಗ ಸಾರಾಂಶ ಕೇಳಬಹುದು ಅಥವಾ ಸಭೆ ಮುಗಿಸಬಹುದು.  (3.4s, voice=facebook/mms-tts-kan)
   ✅ recount matched ₹16,300
   ✅ Rekha authenticated with PIN
   ✅ member switched to Telugu
 🗣 [te-IN] నా పొదుపు ఎంత ఉంది
    heard[te-IN]: నా పొదుపుడు ఎంత ముంది?
-   → AUTHENTICATED MEMBER_SAVINGS | రేఖా, మీ మొత్తం పొదుపు ₹2,500. మీకు ఏ అప్పు లేదు. ఇంకా ఏమైనా కావాలా? పొదుపు, అప్పు లేదా ఇటీవలి నమోదుల గురించి అడగండి, లేదా ధన్యవాదాలు అని చెప్పండి.  (7.7s, voice=facebook/mms-tts-tel)
+   → AUTHENTICATED MEMBER_SAVINGS | రేఖా, మీ మొత్తం పొదుపు ₹2,500. మీకు ఏ అప్పు లేదు. ఇంకా ఏమైనా కావాలా? పొదుపు, అప్పు లేదా ఇటీవలి నమోదుల గురించి అడగండి, లేదా ధన్యవాదాలు అని చెప్పండి.  (2.4s, voice=facebook/mms-tts-tel)
   ✅ Rekha hears her balance ₹2,500 in Telugu
   ✅ ledger carries source languages ['hi-IN', 'kn-IN']
   ✅ audit hash chain intact

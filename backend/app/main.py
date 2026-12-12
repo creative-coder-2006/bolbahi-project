@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -22,7 +23,7 @@ from .conversation import Conversation, TurnResult
 from .engine.ledger import Ledger
 from .lang import registry
 from .lang.numbers import format_inr
-from .nlu import bedrock
+from .nlu import bedrock, local_llm
 from .seed import GROUP_ID, MEMBERS, reset, seed
 from .voice import asr, translate, tts
 
@@ -78,6 +79,15 @@ def _warm_prompts():
 def _startup():
     if os.environ.get("WARM_PROMPTS", "on") == "on":
         _warm_prompts()
+    if local_llm.URL:   # the sidecar may still be loading; retry quietly until its prompt cache is primed
+        def warm_llm():
+            for _ in range(40):
+                local_llm.warm()
+                if local_llm._state["available"]:
+                    log.info("self-hosted llm warm (%s ms)", local_llm._state["last_ms"])
+                    return
+                time.sleep(15)
+        threading.Thread(target=warm_llm, daemon=True).start()
     try:
         if seed(STORE):
             log.info("seeded demo group")
@@ -119,7 +129,7 @@ def _auth(sid: str, authorization: str | None) -> str:
 @app.get("/api/health")
 def health():
     return {"ok": True, "uptime_s": int(time.time() - STARTED), "store": type(STORE).__name__,
-            "bedrock": bedrock.status()}
+            "bedrock": bedrock.status(), "self_hosted_llm": local_llm.status()}
 
 
 @app.get("/api/languages")
@@ -133,7 +143,8 @@ def languages():
     for p in registry.all_packs():
         rows.append({"locale": p.locale, "englishName": p.english_name, "nativeName": p.native_name,
                      "script": p.script, "tier": p.raw.get("tier"), "asr": p.asr, "tts": p.tts,
-                     "nlu": {"provider": "bolbahi-lexicon", "fallback": bedrock.MODEL_ID,
+                     "nlu": {"provider": "bolbahi-lexicon",
+                             "fallback": [bedrock.MODEL_ID, f"self-hosted:{local_llm.MODEL_ID}"],
                              "keywords": sum(len(v) for v in p.raw["keywords"].values()),
                              "numberWords": 99 + len(p.numbers.get("hundred", [])) + len(p.numbers.get("thousand", []))},
                      "tests": caps.get(p.locale)})

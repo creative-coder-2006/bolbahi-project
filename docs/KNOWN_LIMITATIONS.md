@@ -3,13 +3,17 @@
 Stated plainly. Nothing below is hidden in the demo.
 
 ## AWS account restrictions (new account)
-* CloudFront distributions are refused until AWS Support verifies the account; Bedrock returns "Operation not allowed"; CodeBuild concurrency is 0. Workarounds are in `docs/DEPLOYMENT.md`. The visible effect: the deployed site has no live partial captions (each utterance is uploaded when you stop speaking) and no LLM fallback.
+* CloudFront distributions are refused until AWS Support verifies the account; Bedrock returns "Operation not allowed"; CodeBuild concurrency is 0. Workarounds are in `docs/DEPLOYMENT.md`. The visible effect: the deployed site has no live partial captions (each utterance is uploaded when you stop speaking), and the LLM fallback is a self-hosted open model instead of Bedrock.
 
 ## Language and speech
 * **Bedrock is blocked on this AWS account.** Every model returns `ValidationException: Operation not allowed`
   (account-level; Anthropic models also show `NOT_AUTHORIZED` because the use-case form has not been submitted).
-  The guarded Bedrock fallback is implemented and deployed but inactive, so production understanding is the
-  deterministic lexicon parser only. Unusual phrasings outside the lexicon get a clarification request, never a guess.
+  The guarded Bedrock fallback is implemented and deployed but inactive. Instead, a **self-hosted Qwen2.5-3B-Instruct**
+  (llama.cpp sidecar in the same Fargate task, `llm-service/`) handles phrasings the lexicon can't: Amazon Translate
+  gives it English, and its answer must pass the same amount and identity guards. On a 16-sentence benchmark in
+  9 languages it is right 13/16 times; its misses end in a clarification or a keypad read-back, never a write.
+  It adds about 2–5 s to those (rare) turns. Odia has no Amazon Translate support, so the model sees Odia text
+  directly and is weaker there. Qwen2.5-3B is under the Qwen Research License (non-commercial), like the MMS voices.
 * **Spoken end-to-end tests use synthetic speech**, not human speakers: Polly (hi/en) and MMS-TTS (others) audio
   is sent through Amazon Transcribe. Real voices, village noise and phone-quality microphones will be harder.
 * **Names misheard by ASR.** With synthetic voices Transcribe heard ரேகா as "வேக", ਰੇਖਾ as "ਠੇਖਾ", રેખાએ as "તે ખાય".

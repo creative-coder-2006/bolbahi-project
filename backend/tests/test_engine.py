@@ -249,3 +249,63 @@ def test_bookkeeper_gets_next_step_prompts(conv):
     assert "अगली बचत" in r.display
     r = conv.handle_text(sid, "आज मौसम अच्छा है")
     assert "नकद गिनती" in r.display                           # contextual help, not a bare 'say again'
+
+
+def test_self_hosted_llm_fallback_is_guarded(conv, ledger, monkeypatch):
+    """Free phrasing the lexicon misses goes to the self-hosted model; its answer is held to the guards."""
+    from app.nlu import local_llm
+    import json as _json
+
+    replies = {}
+
+    class FakeResp:
+        def __init__(self, body):
+            self.body = body
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": _json.dumps(self.body)}}]}
+
+    def fake_post(url, timeout, json):
+        return FakeResp(replies["next"])
+
+    monkeypatch.setattr(local_llm, "URL", "http://fake")
+    monkeypatch.setattr(local_llm.httpx, "post", fake_post)
+    monkeypatch.setitem(local_llm._state, "available", None)
+    sid = meeting_session(conv)
+    conv.handle_text(sid, "सब आए हैं")
+    conv.handle_keypad(sid, "1")
+    for t in ["चलो आज का काम यहीं ख़त्म करते हैं", "मीना को दुकान के लिए कुछ चाहिए", "आज बारिश बहुत हो रही है"]:
+        from app.nlu.intent import parse
+        from app.lang.names import NameResolver
+        assert parse(t, "hi-IN", NameResolver([]), None).intent == "UNKNOWN"      # lexicon can't; the model gets them
+    before = len(ledger.txns())
+    # 1) a paraphrase the lexicon misses -> the model's intent is used (closing still needs keypad 1)
+    replies["next"] = {"intent": "CLOSE_MEETING"}
+    r = conv.handle_text(sid, "चलो आज का काम यहीं ख़त्म करते हैं")
+    assert r.intent["provider"].startswith("self-hosted") and r.intent["intent"] == "CLOSE_MEETING"
+    assert r.state == "AWAITING_CONFIRMATION"
+    conv.handle_keypad(sid, "0")
+    # 2) the model invents an amount nobody said -> rejected, asks for the amount
+    replies["next"] = {"intent": "LOAN_REQUEST", "member": "Meena", "amount_rupees": 5000}
+    r = conv.handle_text(sid, "मीना को दुकान के लिए कुछ चाहिए")
+    assert r.state == "NEEDS_CLARIFICATION" and r.intent["clarification"] == "ask_amount"
+    # 3) the model guesses a member that doesn't exist on off-topic speech -> not understood, contextual help
+    replies["next"] = {"intent": "BALANCE", "member": "everyone"}
+    r = conv.handle_text(sid, "आज बारिश बहुत हो रही है")
+    assert r.state == "NEEDS_CLARIFICATION" and "नकद गिनती" in r.display
+    assert len(ledger.txns()) == before
+
+
+def test_self_hosted_guard_unit():
+    from app.nlu.local_llm import guard
+    roster = [{"member_id": "m05", "all_names": ["Lakshmi", "लक्ष्मी"]}, {"member_id": "m01", "all_names": ["Rekha", "रेखा"]}]
+    g = guard({"intent": "RECORD_SAVING", "entries": [{"member": "Laxmi", "amount_rupees": 200}]}, roster, [20000])
+    assert g["entries"] == [{"member_id": "m05", "amount_paise": 20000}]
+    g = guard({"intent": "RECORD_SAVING", "entries": [{"member": "Rekha", "amount_rupees": 2000}]}, roster, [10000])
+    assert g["requires_clarification"] and g["clarification"] == "ask_amount" and not g["entries"]
+    assert guard({"intent": "RECORD_REPAYMENT", "member": "Kamala", "amount_rupees": 100}, roster, [10000])["requires_clarification"]
+    assert guard({"intent": "CASH_COUNT"}, roster, [])["intent"] == "UNKNOWN"
+    assert guard({"intent": "DELETE_EVERYTHING"}, roster, [])["intent"] == "UNKNOWN"

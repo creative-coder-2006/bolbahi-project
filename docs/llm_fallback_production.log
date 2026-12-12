@@ -1,0 +1,7 @@
+self-hosted LLM: {'model': 'qwen2.5-3b-instruct-q4_k_m', 'url_configured': True, 'available': True, 'checked_at': 1797114559.88901, 'error': None, 'last_ms': 5847}
+✅  4.3s hi-IN चलो आज का काम यहीं ख़त्म करते हैं → CLOSE_MEETING via self-hosted:qwen2.5-3b-instruct-q4_k_m | आज की बचत ₹0, किस्तें ₹0, दिए गए कर्ज़ ₹0। पेटी में ₹15,000। क्या बैठक बंद करके सील कर दूँ
+✅  0.9s hi-IN आज बारिश बहुत हो रही है → UNKNOWN via bolbahi-lexicon | माफ़ कीजिए, समझ नहीं आया। आप बोल सकते हैं: रेखा ने सौ रुपये बचत जमा किए, सुनीता ने हज़ार क
+❌  0.7s en-IN we are done for today, wrap it up → SUMMARY via self-hosted:qwen2.5-3b-instruct-q4_k_m | आज की बचत ₹0, किस्तें ₹0, दिए गए कर्ज़ ₹0। पेटी में ₹15,000।
+✅  1.1s te-IN ఈ రోజు సమావేశం ముగిద్దాం → CLOSE_MEETING via self-hosted:qwen2.5-3b-instruct-q4_k_m | आज की बचत ₹0, किस्तें ₹0, दिए गए कर्ज़ ₹0। पेटी में ₹15,000। क्या बैठक बंद करके सील कर दूँ
+✅  0.1s bn-IN গীতা আজ আসেনি → ATTENDANCE via bolbahi-lexicon | 5 में से 4 सदस्य मौजूद हैं। अनुपस्थित: गीता। क्या यह सही है? हाँ के लिए 1, नहीं के लिए 0 द
+LLM FALLBACK E2E: 4/5 PASS
