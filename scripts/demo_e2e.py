@@ -44,7 +44,11 @@ def key(sid, h, k):
 
 c.post("/api/demo/reset")
 sid, h = call("demo", "hi-IN")
-say(sid, h, "बैठक शुरू करो, सुनीता आज नहीं आई", "hi-IN")
+t = say(sid, h, "बैठक शुरू करो, सुनीता आज नहीं आई", "hi-IN")
+check(t.get("state") == "AWAITING_CONFIRMATION", "attendance read back, not assumed")
+t = key(sid, h, "1")
+mtg = (t.get("cards") or [{}])[0]
+check(len(mtg.get("present") or []) == 11 and mtg.get("absent") == ["m03"], "attendance confirmed: 11 present, Sunita absent")
 t = say(sid, h, "रेखा ने सौ रुपये बचत जमा किए", "hi-IN")
 check(t.get("state") == "AWAITING_CONFIRMATION", "Hindi saving read back, awaiting confirmation")
 check(say(sid, h, "हाँ, सही है", "hi-IN").get("state") == "AWAITING_CONFIRMATION", "spoken yes does not commit")

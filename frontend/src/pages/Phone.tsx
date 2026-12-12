@@ -512,6 +512,7 @@ function CardView({ c, ui }: { c: Card; ui: Locale }) {
         <span>{tb(ui, "principal")}</span><span className="text-right">{fmtINR(c.breakdown.principal_paise)}</span>
         <span>{tb(ui, "remaining")}</span><span className="text-right">{fmtINR(c.breakdown.outstanding_after)}</span></div>}
       {c.kind === "LOAN_REQUEST" && <div>{c.name} · {fmtINR(c.amount_paise)} · {c.months}m · EMI ≈ {fmtINR(c.emi_paise)}</div>}
+      {c.kind === "ATTENDANCE" && <div><b>{c.present_count}/{c.total}</b> ✓ · {tb(ui, "absentLabel")}: {c.absent_names?.length ? c.absent_names.join(", ") : "—"}</div>}
       <div className="mt-2 flex gap-2 text-xs"><span className="rounded-full bg-emerald-500/30 px-2 py-0.5">1 = {tb(ui, "yes")}</span><span className="rounded-full bg-rose-500/30 px-2 py-0.5">0 = {tb(ui, "no")}</span></div>
     </div>
   );
@@ -534,7 +535,7 @@ function CardView({ c, ui }: { c: Card; ui: Locale }) {
   if (c.type === "recent") return <div className={`${box} border-white/15 bg-white/5`}>{c.items.map((x: any, i: number) => <div key={i} className="flex justify-between"><span className="font-mono text-xs">{x.type}</span><span>{fmtINR(x.amount_paise)}</span><span className="text-xs text-white/40">{new Date(x.at).toLocaleDateString(ui)}</span></div>)}</div>;
   if (c.type === "sealed") return <div className={`${box} border-emerald-400/40 bg-emerald-400/10`}>🔒 {tb(ui, "receipt")} <b className="font-mono">{c.receipt}</b></div>;
   if (c.type === "loan") return <div className={`${box} border-violet-300/40 bg-violet-300/10`}>{c.status} · {c.member_id} · {fmtINR(c.principal_paise)} · EMI {fmtINR(c.emi_paise)}</div>;
-  if (c.type === "meeting") return <div className={`${box} border-white/15 bg-white/5`}>{tb(ui, "meeting")} {c.meeting_id} · {c.present?.length} ✓ · {c.absent?.length} ✗</div>;
+  if (c.type === "meeting") return <div className={`${box} border-white/15 bg-white/5`}>{tb(ui, "meeting")} {c.meeting_id} · {c.attendance === "PENDING" ? tb(ui, "attendancePending") : `${c.present?.length} ✓ · ${c.absent?.length} ✗`}</div>;
   if (c.type === "language") return <div className="text-center text-xs text-amber-200">🌐 {br(NATIVE[c.from as Locale], ENGLISH[c.from as Locale])} → {br(NATIVE[c.to as Locale], ENGLISH[c.to as Locale])}</div>;
   if (c.type === "pin_progress") return <div className="text-center tracking-[0.5em]">{"●".repeat(c.digits)}{"○".repeat(4 - c.digits)}</div>;
   return null;

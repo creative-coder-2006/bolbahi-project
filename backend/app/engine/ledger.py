@@ -375,13 +375,15 @@ class Ledger:
         if self.current_meeting():
             raise EngineError("meeting_exists")
         mid = f"mtg_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
-        all_ids = [m["member_id"] for m in self.members()]
-        absent = absent or []
+        # Attendance is never assumed: it is PENDING until the bookkeeper confirms who is absent.
+        # Members who pay during the meeting are marked present as they pay.
         m = {"PK": self.pk, "SK": f"MEETING#{mid}", "meeting_id": mid, "status": "OPEN", "opened_at": now_iso(),
-             "opening_cash_paise": self.cash_on_hand(), "present": [i for i in all_ids if i not in absent],
-             "absent": absent, "cash_counts": [], "reconciliation": "PENDING", "language": ctx.source_language,
+             "opening_cash_paise": self.cash_on_hand(), "present": [], "absent": [], "attendance": "PENDING",
+             "cash_counts": [], "reconciliation": "PENDING", "language": ctx.source_language,
              "opened_by": ctx.actor_id}
-        self._commit("MEETING_OPENED", mid, ctx, {"present": m["present"], "absent": absent}, [m])
+        self._commit("MEETING_OPENED", mid, ctx, {"attendance": "PENDING"}, [m])
+        if absent is not None:
+            m = self.set_attendance(mid, absent, ctx)
         return m
 
     def set_attendance(self, meeting_id: str, absent: list[str], ctx: Ctx) -> dict:
@@ -389,7 +391,8 @@ class Ledger:
         all_ids = [x["member_id"] for x in self.members()]
         m["absent"] = sorted(set(absent))
         m["present"] = [i for i in all_ids if i not in m["absent"]]
-        self._commit("ATTENDANCE_RECORDED", meeting_id, ctx, {"absent": m["absent"]}, [m])
+        m["attendance"] = "CONFIRMED"
+        self._commit("ATTENDANCE_RECORDED", meeting_id, ctx, {"absent": m["absent"], "present": len(m["present"])}, [m])
         return m
 
     def meeting_totals(self, meeting_id: str) -> dict:

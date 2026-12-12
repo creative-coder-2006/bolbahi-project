@@ -7,7 +7,7 @@ export type Scene = { title: string; mode: "meeting" | "member"; lines: Line[] }
 // through the real Transcribe pipeline with a clearly labelled synthetic voice.
 export const SCENES: Scene[] = [
   { title: "1 · Hindi meeting", mode: "meeting", lines: [
-    { text: "बैठक शुरू करो, सुनीता आज नहीं आई", locale: "hi-IN", note: "Start meeting + attendance" },
+    { text: "बैठक शुरू करो, सुनीता आज नहीं आई", locale: "hi-IN", note: "Start meeting + attendance read-back → keypad 1" },
   ]},
   { title: "2 · Rekha saves ₹100 (Hindi)", mode: "meeting", lines: [
     { text: "रेखा ने सौ रुपये बचत जमा किए", locale: "hi-IN", note: "Extraction → read-back" },

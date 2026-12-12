@@ -19,7 +19,7 @@ from ..lang import registry
 from ..lang.names import NameResolver
 from ..lang.numbers import NumberMatch, normalize, parse_numbers, tokenize
 
-INTENT_KEYS = ["start_meeting", "close_meeting", "saving", "repayment", "loan_request", "loan", "attendance",
+INTENT_KEYS = ["all_present", "start_meeting", "close_meeting", "saving", "repayment", "loan_request", "loan", "attendance",
                "absent", "everyone", "everyone_else", "cash_count", "balance", "summary", "group_status", "yes",
                "no", "correction", "approve", "reject", "help", "goodbye", "months", "speak_in"]
 
@@ -213,11 +213,23 @@ def parse(text: str, locale: str, resolver: NameResolver, context: str | None = 
             return done("YES")
     if context == "cash" and amount is not None and not ({"saving", "repayment", "loan_request"} & kw.keys()):
         return done("CASH_COUNT")
+    # Answer to "who is absent today?": names only, or "everyone is present".
+    if context == "attendance" and amount is None and not ({"saving", "repayment", "loan_request", "start_meeting",
+                                                            "close_meeting", "cash_count"} & kw.keys()):
+        if "all_present" in kw:
+            it.absent = []
+            return done("ATTENDANCE")
+        if name_hits:
+            it.absent = [h[0].member_id for h in name_hits]
+            return done("ATTENDANCE")
 
     # --- commands
     if "start_meeting" in kw:
         it.absent = [h[0].member_id for h in name_hits] if "absent" in kw else []
         return done("START_MEETING")
+    if "all_present" in kw:
+        it.absent = []
+        return done("ATTENDANCE")
     if "close_meeting" in kw:
         return done("CLOSE_MEETING")
     # "loan" (any language, incl. English inside a Kannada sentence) without repayment/saving words = request

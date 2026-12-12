@@ -228,7 +228,7 @@ class Conversation:
         if asr.get("locale"):
             st["detected_language"] = asr["locale"]
         resolver = NameResolver([MemberRef(m["member_id"], m["names"], m.get("aliases", [])) for m in led.members()])
-        context = st.get("awaiting") or ("confirm" if st.get("pending") else None)
+        context = "confirm" if st.get("pending") else st.get("awaiting")   # a pending confirmation wins
         if st.get("pending") and st["pending"]["kind"] == "LOAN_VOTE":
             context = "loan_vote"
         intent = parse(text, asr.get("locale") or st["language"], resolver, context)
@@ -252,7 +252,7 @@ class Conversation:
         st = self.load(sid)
         led = Ledger(self.s, st["group_id"])
         resolver = NameResolver([MemberRef(m["member_id"], m["names"], m.get("aliases", [])) for m in led.members()])
-        context = st.get("awaiting") or ("confirm" if st.get("pending") else None)
+        context = "confirm" if st.get("pending") else st.get("awaiting")   # a pending confirmation wins
         if st.get("pending") and st["pending"]["kind"] == "LOAN_VOTE":
             context = "loan_vote"
         it = parse(text, locale or st["language"], resolver, context)
@@ -442,29 +442,27 @@ class Conversation:
             cur = led.current_meeting()
             if cur:
                 st["meeting_id"] = cur["meeting_id"]
-                if it.absent:
-                    cur = led.set_attendance(cur["meeting_id"], it.absent, ctx)
-                    names = Names(cur["absent"])
-                    return self._result(st, [Reply("meeting_exists"), Reply("attendance", {
-                        "present": len(cur["present"]), "total": len(led.members()), "names": names})],
-                        trail + ["COMMITTED"], [{"type": "meeting", **_mtg(cur)}], it)
+                if it.absent or it.matched.get("all_present"):
+                    return self._propose_attendance(st, led, cur, it.absent, trail, it, [Reply("meeting_exists")])
                 return self._result(st, [Reply("meeting_exists")], trail, [{"type": "meeting", **_mtg(cur)}], it)
-            m = led.start_meeting(ctx, absent=it.absent)
+            m = led.start_meeting(ctx)
             st["meeting_id"] = m["meeting_id"]
-            st["state"] = "COMMITTED"
-            return self._result(st, [Reply("meeting_started", {"present": len(m["present"]),
-                                                                "total": len(led.members())})],
+            if it.absent or it.matched.get("all_present"):     # "start the meeting, Sunita didn't come"
+                return self._propose_attendance(st, led, m, it.absent, trail, it, [Reply("meeting_started")])
+            st["state"], st["awaiting"] = "COMMITTED", "attendance"
+            return self._result(st, [Reply("meeting_started"), Reply("ask_attendance")],
                                 trail + ["VALIDATING", "COMMITTED"], [{"type": "meeting", **_mtg(m)}], it)
         if it.intent == "ATTENDANCE":
             m = self._require_meeting(led)
-            if it.absent:
-                m = led.set_attendance(m["meeting_id"], it.absent, ctx)
-            names = Names(m.get("absent", []))
-            return self._result(st, [Reply("attendance", {"present": len(m["present"]), "total": len(led.members()),
-                                                           "names": names})],
-                                trail + ["COMMITTED"], [{"type": "meeting", **_mtg(m)}], it)
+            if it.absent or it.matched.get("all_present"):
+                return self._propose_attendance(st, led, m, it.absent, trail, it, [])
+            st["awaiting"] = "attendance"
+            return self._result(st, [Reply("ask_attendance")], trail, [{"type": "meeting", **_mtg(m)}], it)
         if it.intent == "RECORD_SAVING":
             m = self._require_meeting(led)
+            if any(e["member_id"] == "*ELSE" for e in it.entries) and m.get("attendance") != "CONFIRMED":
+                st["awaiting"], st["state"] = "attendance", "NEEDS_CLARIFICATION"
+                return self._result(st, [Reply("ask_attendance")], trail + ["NEEDS_CLARIFICATION"], [], it)
             entries = self._expand_entries(led, m, it.entries)
             if not entries:
                 return self._result(st, [Reply("ask_member")], trail + ["NEEDS_CLARIFICATION"], [], it)
@@ -540,6 +538,16 @@ class Conversation:
         return self._result(st, [Reply("ask_repeat")], trail + ["NEEDS_CLARIFICATION"], [], it)
 
     # ------------------------------------------------------------ workflow pieces
+    def _propose_attendance(self, st, led, meeting, absent, trail, it, prefix):
+        """Attendance is a recorded fact, so it is read back and confirmed on the keypad like any entry."""
+        st["pending"] = {"kind": "ATTENDANCE", "key": _key(), "absent": sorted(set(absent or [])),
+                         "meeting_id": meeting["meeting_id"]}
+        st["awaiting"] = None
+        st["state"] = "AWAITING_CONFIRMATION"
+        replies = prefix + self._readback_replies(st, led) + [Reply("confirm_keys", KEYS)]
+        return self._result(st, replies, trail + ["VALIDATING", "READ_BACK", "AWAITING_CONFIRMATION"],
+                            [self._pending_card(st, led)], it)
+
     def _expand_entries(self, led, meeting, entries):
         """'*ELSE' -> members present at this meeting who were not named and have not already saved today."""
         named = {e["member_id"] for e in entries if e["member_id"] != "*ELSE"}
@@ -579,6 +587,10 @@ class Conversation:
         if k == "CLOSE":
             m = led.s.get(led.pk, f"MEETING#{p['meeting_id']}")
             return [Reply("close_confirm", {"summary": self._summary_reply(led, m)})]
+        if k == "ATTENDANCE":
+            total = len(led.members())
+            return [Reply("rb_attendance", {"present": total - len(p["absent"]), "total": total,
+                                            "names": Names(p["absent"])})]
         return [Reply("ask_repeat")]
 
     def _pending_card(self, st, led):
@@ -595,6 +607,10 @@ class Conversation:
                 card[k] = p[k]
         if p.get("member_id"):
             card["name"] = self._member_name(led, p["member_id"], lang)
+        if p["kind"] == "ATTENDANCE":
+            total = len(led.members())
+            card["absent_names"] = [self._member_name(led, x, lang) for x in p["absent"]]
+            card["present_count"], card["total"] = total - len(p["absent"]), total
         return card
 
     def _readback(self, st, led, trail, it):
@@ -619,7 +635,11 @@ class Conversation:
                 st["pending"], st["state"] = None, "COMMITTED"
                 return self._result(st, [Reply("loan_rejected")], trail + ["COMMITTED"],
                                     [{"type": "loan", **_loan(loan)}], intent)
+            was = p["kind"]
             st["pending"], st["state"] = None, "REJECTED"
+            if was == "ATTENDANCE":
+                st["awaiting"] = "attendance"
+                return self._result(st, [Reply("ask_attendance")], trail + ["REJECTED"], [], intent)
             return self._result(st, [Reply("not_recorded")], trail + ["REJECTED"], [], intent)
         k = p["kind"]
         if k == "SAVING":
@@ -647,6 +667,11 @@ class Conversation:
             reply = [Reply("loan_approved", {"name": Name(loan["member_id"]),
                                              "amount": Amount(loan["principal_paise"]),
                                              "emi": Amount(loan["emi_paise"])})]
+        elif k == "ATTENDANCE":
+            m = led.set_attendance(p["meeting_id"], p["absent"], ctx)
+            st["awaiting"] = None
+            cards = [{"type": "meeting", **_mtg(m)}]
+            reply = [Reply("committed")]
         elif k == "CLOSE":
             m = led.close_meeting(p["meeting_id"], ctx)
             cards = [{"type": "sealed", **_mtg(m)}]
@@ -835,7 +860,7 @@ def gloss(it: Intent | None, led: Ledger) -> str | None:
     if i == "SWITCH_LANGUAGE":
         return f"Switch language → {registry.get(it.target_language).english_name if it.target_language else '?'}"
     if i == "ATTENDANCE":
-        return "Attendance · absent: " + (", ".join(nm(x) for x in it.absent) or "none")
+        return "Attendance · absent: " + (", ".join(nm(x) for x in it.absent) or "none (everyone present)")
     if i == "START_MEETING":
         return "Start meeting" + (" · absent: " + ", ".join(nm(x) for x in it.absent) if it.absent else "")
     if i == "CORRECTION":
@@ -859,7 +884,7 @@ def _tx(t):
 
 
 def _mtg(m):
-    return {k: m.get(k) for k in ("meeting_id", "status", "present", "absent", "reconciliation", "receipt",
+    return {k: m.get(k) for k in ("meeting_id", "status", "present", "absent", "attendance", "reconciliation", "receipt",
                                   "seal_hash", "opened_at", "closed_at")}
 
 

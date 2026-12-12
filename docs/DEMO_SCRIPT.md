@@ -12,7 +12,7 @@ Language is chosen with the dropdown (switch any time mid-call); recognition lis
 
 | # | Time | Say (language) | What the jury sees |
 |---|---|---|---|
-| 1 | 0:00 | **बैठक शुरू करो, सुनीता आज नहीं आई** (Hindi) | Meeting opens in DynamoDB, 11 of 12 present, Sunita absent. Hindi reply by Polly *Kajal*. |
+| 1 | 0:00 | **बैठक शुरू करो, सुनीता आज नहीं आई** (Hindi) → **keypad 1** | Meeting opens. Attendance is never assumed: BolBahi reads back "11 of 12 present, absent: Sunita" and waits for keypad 1. (Just "बैठक शुरू करो" makes it ask "who is absent today?") |
 | 2 | 0:20 | **रेखा ने सौ रुपये बचत जमा किए** | Live transcript, "Detected: Hindi", pipeline chips light up INTENT → VALIDATING → READ BACK → AWAITING CONFIRMATION. Confirmation card: Rekha ₹100. Nothing is written yet. |
 |   | 0:35 | **keypad 1** | COMMITTED card with the transaction id and audit hash. |
 | 3 | 0:45 | Language dropdown → **ಕನ್ನಡ** (or say **कन्नड़ में बात करो**) | Language badge switches to ಕನ್ನಡ; the meeting is still open. |

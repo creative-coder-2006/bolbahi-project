@@ -278,6 +278,16 @@
       "switch to",
       "in english please",
       "change language to"
+    ],
+    "all_present": [
+      "everyone is present",
+      "everyone is here",
+      "all present",
+      "all are present",
+      "nobody is absent",
+      "no one is absent",
+      "everyone came",
+      "all members present"
     ]
   },
   "languageNames": {
@@ -371,7 +381,7 @@
     "greet_member": "Namaste! Welcome to BolBahi. Please enter your four-digit PIN on the keypad.",
     "pin_bad": "That PIN is not correct. Please try again.",
     "pin_ok": "Welcome, {name}. Ask me about your savings or your loan.",
-    "meeting_started": "The meeting has started. {present} of {total} members are present. You can record savings now.",
+    "meeting_started": "The meeting has started.",
     "meeting_exists": "The meeting is already running.",
     "no_meeting": "Please start the meeting first.",
     "attendance": "{present} of {total} members are present. Absent: {names}.",
@@ -422,6 +432,8 @@
     "txn_REPAYMENT": "repayment",
     "txn_LOAN_DISBURSAL": "loan received",
     "txn_OPENING_SAVING": "opening savings",
-    "member_menu": "Press {two} for your savings, {three} for your loan, {four} for your last entries."
+    "member_menu": "Press {two} for your savings, {three} for your loan, {four} for your last entries.",
+    "ask_attendance": "Who is absent today? Say their names, or say everyone is present.",
+    "rb_attendance": "{present} of {total} members are present. Absent: {names}. Is that correct?"
   }
 }

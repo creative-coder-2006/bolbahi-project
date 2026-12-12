@@ -37,6 +37,8 @@ def test_full_flow_on_dynamodb(dstore):
     c.handle_keypad(sid, "1")                                  # duplicate 1 -> no second write
     led = Ledger(dstore, GROUP_ID)
     assert [t["amount_paise"] for t in led.txns() if t["type"] == "SAVING"] == [10000]
+    c.handle_text(sid, "सब आए हैं")
+    c.handle_keypad(sid, "1")
     c.handle_text(sid, "बाकी सबने सौ-सौ जमा किए, गीता ने पचास")
     c.handle_keypad(sid, "1")
     assert len([t for t in led.txns() if t["type"] == "SAVING"]) == 12

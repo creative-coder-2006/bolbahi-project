@@ -38,9 +38,13 @@ def test_02_meeting_initiation(conv, ledger, loc):
 @pytest.mark.parametrize("loc", LOCALES)
 def test_03_attendance(conv, ledger, loc):
     sid = meeting_session(conv, loc)
+    assert ledger.current_meeting()["attendance"] == "PENDING"      # never assumed
     r = say(conv, sid, CASES[loc]["absent"], loc)
     assert r.intent["intent"] == "ATTENDANCE", r.intent
-    assert ledger.current_meeting()["absent"] == ["m03"]
+    assert r.state == "AWAITING_CONFIRMATION" and ledger.current_meeting()["absent"] == []
+    conv.handle_keypad(sid, "1")
+    m = ledger.current_meeting()
+    assert m["absent"] == ["m03"] and len(m["present"]) == 11 and m["attendance"] == "CONFIRMED"
 
 
 @pytest.mark.parametrize("loc", LOCALES)
@@ -163,6 +167,7 @@ def test_code_switching(ledger, text, intent, member, rupees):
 def test_bulk_savings_hindi(conv, ledger):
     sid = meeting_session(conv, "hi-IN")
     say(conv, sid, "सुनीता आज नहीं आई", "hi-IN")
+    conv.handle_keypad(sid, "1")
     say(conv, sid, "रेखा ने सौ रुपये बचत जमा किए", "hi-IN")
     conv.handle_keypad(sid, "1")
     r = say(conv, sid, "बाकी सबने सौ-सौ जमा किए, गीता ने पचास", "hi-IN")
@@ -240,3 +245,41 @@ def test_sandbox_groups_are_isolated():
     assert not [t for t in Ledger(s, "sbx-bbbbbbbb").txns() if t["type"] == "SAVING"]
     assert Ledger(s, "sbx-bbbbbbbb").current_meeting() is None
     assert Ledger(s, "sbx-aaaaaaaa").verify_chain()["valid"] and Ledger(s, "sbx-bbbbbbbb").verify_chain()["valid"]
+
+
+def test_meeting_start_does_not_assume_attendance(conv, ledger):
+    st, _ = conv.create("meeting", "hi-IN")
+    r = conv.handle_text(st["session_id"], "बैठक शुरू करो")
+    m = ledger.current_meeting()
+    assert m["attendance"] == "PENDING" and m["present"] == [] and "12 में से 12" not in r.display
+    assert r.session["awaiting"] == "attendance"
+    r = conv.handle_text(st["session_id"], "सब आए हैं")
+    assert r.intent["intent"] == "ATTENDANCE" and r.state == "AWAITING_CONFIRMATION" and "12 में से 12" in r.display
+    conv.handle_keypad(st["session_id"], "1")
+    assert len(ledger.current_meeting()["present"]) == 12
+
+
+def test_start_with_absentee_reads_back(conv, ledger):
+    st, _ = conv.create("meeting", "hi-IN")
+    r = conv.handle_text(st["session_id"], "बैठक शुरू करो, सुनीता आज नहीं आई")
+    assert r.state == "AWAITING_CONFIRMATION" and "सुनीता" in r.display and "11" in r.display
+    conv.handle_keypad(st["session_id"], "0")                 # wrong -> asked again, nothing stored
+    assert ledger.current_meeting()["attendance"] == "PENDING"
+    r = conv.handle_text(st["session_id"], "सुनीता और गीता")
+    assert r.state == "AWAITING_CONFIRMATION" and "10" in r.display
+    conv.handle_keypad(st["session_id"], "1")
+    assert ledger.current_meeting()["absent"] == ["m02", "m03"]
+
+
+def test_bulk_needs_attendance_first(conv, ledger):
+    sid = meeting_session(conv, "hi-IN")
+    r = conv.handle_text(sid, "बाकी सबने सौ-सौ जमा किए")
+    assert r.state == "NEEDS_CLARIFICATION" and r.session["awaiting"] == "attendance"
+    assert not [t for t in ledger.txns() if t["type"] == "SAVING"]
+
+
+def test_payer_marked_present_before_attendance(conv, ledger):
+    sid = meeting_session(conv, "hi-IN")
+    conv.handle_text(sid, "रेखा ने सौ रुपये बचत जमा किए")
+    conv.handle_keypad(sid, "1")
+    assert ledger.current_meeting()["present"] == ["m01"]
