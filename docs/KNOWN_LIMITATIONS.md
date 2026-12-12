@@ -2,6 +2,9 @@
 
 Stated plainly. Nothing below is hidden in the demo.
 
+## AWS account restrictions (new account)
+* CloudFront distributions are refused until AWS Support verifies the account; Bedrock returns "Operation not allowed"; CodeBuild concurrency is 0. Workarounds are in `docs/DEPLOYMENT.md`. The visible effect: the deployed site has no live partial captions (each utterance is uploaded when you stop speaking) and no LLM fallback.
+
 ## Language and speech
 * **Bedrock is blocked on this AWS account.** Every model returns `ValidationException: Operation not allowed`
   (account-level; Anthropic models also show `NOT_AUTHORIZED` because the use-case form has not been submitted).

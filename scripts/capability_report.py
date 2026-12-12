@@ -21,7 +21,9 @@ BACKEND = ROOT / "backend"
 sys.path.insert(0, str(BACKEND))
 from app.lang import registry  # noqa: E402
 
-spoken_file = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "tmp" / "spoken_deployed.json"
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+PUBLISH = "--publish" in sys.argv
+spoken_file = Path(args[0]) if args else ROOT / "tmp" / "spoken_deployed.json"
 junit = ROOT / "tmp" / "junit.xml"
 subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={junit}",
                 "tests/test_languages.py"], cwd=BACKEND, check=False)
@@ -61,7 +63,8 @@ for p in registry.all_packs():
     r = out[p.locale]
     tts = f"Amazon Polly `{p.tts['voice']}` ({p.tts['engine']})" if p.tts["provider"] == "amazon-polly" else f"Self-hosted `{p.tts['model']}`"
     e2e = "✅ pass" if r["spoken_e2e"] else ("❌ fail" if r["spoken_e2e"] is False else "not run")
-    rows.append(f"| {p.native_name} ({p.english_name}) | `{p.locale}` | `{p.asr['code']}`, LID-capable | lexicon + number grammar; Bedrock fallback | {tts} | "
+    rows.append(f"| {p.native_name}" + ("" if p.native_name == p.english_name.split(" ")[0] else f" ({p.english_name})") + " |"
+                f" `{p.locale}` | `{p.asr['code']}`, LID-capable | lexicon + number grammar; Bedrock fallback | {tts} | "
                 f"{r['unit_passed']}/{r['unit_total']} | {e2e} | {r['heard'] or '—'} | **{r['status']}** |")
 md = f"""# Language capability matrix
 
@@ -85,4 +88,9 @@ Generated {out['_meta']['at']} by `scripts/capability_report.py` from real test 
 | Dialects | none claimed | Bhojpuri/Awadhi/Bundeli and regional Kannada/Telugu/Tamil variants use the closest supported locale plus vocabulary; accuracy is **not** validated. Low confidence triggers clarification. |
 """
 (ROOT / "docs" / "LANGUAGE_CAPABILITY.md").write_text(md, encoding="utf-8")
+if PUBLISH:  # make the live /languages page reflect this run without an image rebuild
+    import boto3
+    boto3.Session(profile_name="bolbahi-dev", region_name="ap-south-1").resource("dynamodb").Table("bolbahi").put_item(
+        Item={"PK": "META", "SK": "CAPABILITY", "data": json.dumps(out, ensure_ascii=False)})
+    print("published to DynamoDB META/CAPABILITY")
 print(json.dumps({l: out[l]["status"] for l in registry.LOCALES}, ensure_ascii=False))

@@ -165,3 +165,17 @@ def test_session_resumes_after_reload(store):
     c2 = Conversation(store)
     r = c2.handle_text(sid, "हाँ")
     assert r.state == "COMMITTED"
+
+
+def test_bare_amount_is_cash_count_in_meeting(conv, ledger):
+    sid = meeting_session(conv, "kn-IN")
+    r = conv.handle_text(sid, "ಹದಿನೈದು ಸಾವಿರ ರೂಪಾಯಿ", {"locale": "kn-IN"})
+    assert r.cards[0]["type"] == "reconciliation" and r.cards[0]["status"] == "MATCHED"  # fresh meeting expects ₹15,000
+    assert not [t for t in ledger.txns() if t["type"] == "SAVING"]
+
+
+def test_bare_amount_during_confirmation_is_correction(conv):
+    sid = meeting_session(conv)
+    conv.handle_text(sid, "रेखा ने सौ रुपये बचत जमा किए")
+    r = conv.handle_text(sid, "डेढ़ सौ")
+    assert r.cards[0]["entries"][0]["amount_paise"] == 15000

@@ -175,6 +175,17 @@ class Conversation:
         except EngineError as e:
             return self._engine_error(st, led, e, intent, trail)
 
+    def understands(self, sid: str, text: str, locale: str | None) -> bool:
+        """Side-effect-free check used to arbitrate between ASR hypotheses."""
+        st = self.load(sid)
+        led = Ledger(self.s, st["group_id"])
+        resolver = NameResolver([MemberRef(m["member_id"], m["names"], m.get("aliases", [])) for m in led.members()])
+        context = st.get("awaiting") or ("confirm" if st.get("pending") else None)
+        if st.get("pending") and st["pending"]["kind"] == "LOAN_VOTE":
+            context = "loan_vote"
+        it = parse(text, locale or st["language"], resolver, context)
+        return it.intent != "UNKNOWN" and it.clarification != "ask_repeat"
+
     def handle_keypad(self, sid: str, key: str, token: str | None = None) -> TurnResult:
         st = self.load(sid, token)
         led = Ledger(self.s, st["group_id"])
@@ -325,6 +336,16 @@ class Conversation:
             return self._confirm(st, led, ctx, trail, approve=True, intent=it)
         if it.intent in ("NO", "REJECT") and st.get("pending"):
             return self._confirm(st, led, ctx, trail, approve=False, intent=it)
+        if it.intent == "BARE_AMOUNT":
+            # A bare amount means a corrected amount while a confirmation is pending, otherwise the
+            # physical cash count during an open meeting (a count never changes the ledger).
+            if st.get("pending"):
+                it.intent = "CORRECTION"
+            elif led.current_meeting():
+                it.intent = "CASH_COUNT"
+            else:
+                st["state"] = "NEEDS_CLARIFICATION"
+                return self._result(st, [Reply("ask_repeat")], trail + ["NEEDS_CLARIFICATION"], [], it)
         if it.intent == "CORRECTION":
             return self._correct(st, led, it, ctx, trail)
         if it.requires_clarification and it.intent not in ("UNKNOWN",):

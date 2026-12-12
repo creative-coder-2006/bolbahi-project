@@ -13,7 +13,7 @@ accept the consent notice, press **Call**. Every line below can be spoken into t
 | 3 | 0:45 | **ಈಗ ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡಿ** (Kannada) | Language badge switches to ಕನ್ನಡ; the meeting is still open. |
 |   | 0:55 | **ಮೀನಾ ಇನ್ನೂರು ರೂಪಾಯಿ ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದರು** → **ಹೌದು, ಸರಿ** | Same engine, Kannada words → ₹200. Reply spoken by the self-hosted Kannada voice. |
 |   | 1:15 | **ಸುನೀತಾ ಸಾವಿರ ರೂಪಾಯಿ ಕಂತು ಕಟ್ಟಿದ್ದಾರೆ** → **ಹೌದು, ಸರಿ** | Deterministic split: ₹120 interest (2 % of ₹6,000) + ₹880 principal, loan left ₹5,120. |
-| 4 | 1:35 | **ನಗದು ಎಣಿಕೆ** → **ಹದಿನೈದು ಸಾವಿರ ರೂಪಾಯಿ** | Expected ₹16,300, counted ₹15,000 → difference ₹1,300, **recount requested** in Kannada. Ledger untouched. |
+| 4 | 1:35 | **ಪೆಟ್ಟಿಗೆಯ ನಗದು ಎಣಿಕೆ ಮಾಡಿ** → **ಹದಿನೈದು ಸಾವಿರ ರೂಪಾಯಿ** | Expected ₹16,300, counted ₹15,000 → difference ₹1,300, **recount requested** in Kannada. Ledger untouched. |
 |   | 1:55 | **ಹದಿನಾರು ಸಾವಿರದ ಮುನ್ನೂರು ರೂಪಾಯಿ** | Reconciliation **matched**. |
 | 5 | 2:10 | End call → mode **My account** → Call → keypad **1001** → **తెలుగులో మాట్లాడండి** → **నా పొదుపు ఎంత ఉంది** | Rekha logs in with her PIN, switches to Telugu, hears her own balance (₹2,500 savings) in Telugu. Asking for someone else's balance is refused. |
 | 6 | 2:35 | Dashboard (switch UI language to ಕನ್ನಡ or తెలుగు) | Transactions with language badges (हिन्दी, ಕನ್ನಡ), member balances, reconciliation status, **Verify hash chain → Chain intact**, CSV export. |

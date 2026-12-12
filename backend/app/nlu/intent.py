@@ -133,7 +133,9 @@ def parse(text: str, locale: str, resolver: NameResolver, context: str | None = 
     number_tok = {i for n in nums for i in range(n.start, n.end)}
     name_hits = [h for h in resolver.find(toks) if h[0].token_index not in number_tok]
     if not name_hits and nums and ({"saving", "repayment", "loan_request", "loan"} & kw.keys()):
-        name_hits = [h for h in resolver.find(toks, weak=True) if h[0].token_index not in number_tok]
+        weak = [h for h in resolver.find(toks, weak=True) if h[0].token_index not in number_tok]
+        # Lenient tier: only the single best candidate, so an inflected verb can never add a second member.
+        name_hits = sorted(weak, key=lambda h: -h[0].score)[:1]
         it.matched["weak_name_match"] = bool(name_hits)
     for hits in name_hits:
         if len(hits) > 1 and hits[0].score - hits[1].score < NameResolver.AMBIGUITY_GAP and hits[0].score < 100:
@@ -298,5 +300,8 @@ def parse(text: str, locale: str, resolver: NameResolver, context: str | None = 
         return done("GOODBYE")
     if context == "cash" and amount is not None:
         return done("CASH_COUNT", 0.7)
+    # Just an amount ("ಹದಿನೈದು ಸಾವಿರ ರೂಪಾಯಿ"): the manager decides from context (cash count / correction).
+    if amount is not None and not name_hits and not (set(kw) - {"months", "purpose"}):
+        return done("BARE_AMOUNT", 0.7)
     it.requires_clarification, it.clarification = True, "ask_repeat"
     return it

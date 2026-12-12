@@ -1,0 +1,231 @@
+{
+  "hi-IN": {
+    "unit_total": 10,
+    "unit_passed": 10,
+    "failed": [],
+    "spoken_e2e": true,
+    "heard": "रेखा ने ₹100 बचत जमा किए।",
+    "detected": "hi-IN",
+    "reply_audio": true,
+    "tts": {
+      "provider": "amazon-polly",
+      "voice": "Kajal",
+      "engine": "neural",
+      "pollyLanguageCode": "hi-IN"
+    },
+    "asr": {
+      "provider": "amazon-transcribe",
+      "code": "hi-IN",
+      "streaming": true,
+      "numberTranscription": true
+    },
+    "status": "fully tested"
+  },
+  "en-IN": {
+    "unit_total": 10,
+    "unit_passed": 10,
+    "failed": [],
+    "spoken_e2e": true,
+    "heard": "Rekha deposited ₹100 in savings.",
+    "detected": "en-IN",
+    "reply_audio": true,
+    "tts": {
+      "provider": "amazon-polly",
+      "voice": "Kajal",
+      "engine": "neural",
+      "pollyLanguageCode": "en-IN"
+    },
+    "asr": {
+      "provider": "amazon-transcribe",
+      "code": "en-IN",
+      "streaming": true,
+      "numberTranscription": true
+    },
+    "status": "fully tested"
+  },
+  "kn-IN": {
+    "unit_total": 10,
+    "unit_passed": 10,
+    "failed": [],
+    "spoken_e2e": true,
+    "heard": "ರೇಖಾ ನೂರು ರೂಪಾಯಿ ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದರು,",
+    "detected": "kn-IN",
+    "reply_audio": true,
+    "tts": {
+      "provider": "indic-mms",
+      "model": "facebook/mms-tts-kan"
+    },
+    "asr": {
+      "provider": "amazon-transcribe",
+      "code": "kn-IN",
+      "streaming": true,
+      "numberTranscription": false
+    },
+    "status": "fully tested"
+  },
+  "te-IN": {
+    "unit_total": 10,
+    "unit_passed": 10,
+    "failed": [],
+    "spoken_e2e": true,
+    "heard": "రేక వంద రూపాయలు పొదుపు జమ చేశారు.",
+    "detected": "te-IN",
+    "reply_audio": true,
+    "tts": {
+      "provider": "indic-mms",
+      "model": "facebook/mms-tts-tel"
+    },
+    "asr": {
+      "provider": "amazon-transcribe",
+      "code": "te-IN",
+      "streaming": true,
+      "numberTranscription": false
+    },
+    "status": "fully tested"
+  },
+  "ta-IN": {
+    "unit_total": 10,
+    "unit_passed": 10,
+    "failed": [],
+    "spoken_e2e": true,
+    "heard": "வேக ₹100 சேமிப்பாகச் செலுத்தினார்.",
+    "detected": "ta-IN",
+    "reply_audio": true,
+    "tts": {
+      "provider": "indic-mms",
+      "model": "facebook/mms-tts-tam"
+    },
+    "asr": {
+      "provider": "amazon-transcribe",
+      "code": "ta-IN",
+      "streaming": true,
+      "numberTranscription": true
+    },
+    "status": "fully tested"
+  },
+  "bn-IN": {
+    "unit_total": 10,
+    "unit_passed": 10,
+    "failed": [],
+    "spoken_e2e": true,
+    "heard": "রেখা ৳100 সঞ্চয় জমা দিয়েছেন।",
+    "detected": "bn-IN",
+    "reply_audio": true,
+    "tts": {
+      "provider": "indic-mms",
+      "model": "facebook/mms-tts-ben"
+    },
+    "asr": {
+      "provider": "amazon-transcribe",
+      "code": "bn-IN",
+      "streaming": true,
+      "numberTranscription": true
+    },
+    "status": "fully tested"
+  },
+  "gu-IN": {
+    "unit_total": 10,
+    "unit_passed": 10,
+    "failed": [],
+    "spoken_e2e": false,
+    "heard": "તે ખાય સો રૂપિયા બચત જમા કરાવી",
+    "detected": "gu-IN",
+    "reply_audio": true,
+    "tts": {
+      "provider": "indic-mms",
+      "model": "facebook/mms-tts-guj"
+    },
+    "asr": {
+      "provider": "amazon-transcribe",
+      "code": "gu-IN",
+      "streaming": true,
+      "numberTranscription": false
+    },
+    "status": "partially tested"
+  },
+  "ml-IN": {
+    "unit_total": 10,
+    "unit_passed": 10,
+    "failed": [],
+    "spoken_e2e": true,
+    "heard": "ഏക നൂറ് രൂപ സമ്പാദ്യമായി നിക്ഷേപിച്ചു",
+    "detected": "ml-IN",
+    "reply_audio": true,
+    "tts": {
+      "provider": "indic-mms",
+      "model": "facebook/mms-tts-mal"
+    },
+    "asr": {
+      "provider": "amazon-transcribe",
+      "code": "ml-IN",
+      "streaming": true,
+      "numberTranscription": false
+    },
+    "status": "fully tested"
+  },
+  "mr-IN": {
+    "unit_total": 10,
+    "unit_passed": 10,
+    "failed": [],
+    "spoken_e2e": true,
+    "heard": "रेखाने शंभर रुपये बचत जमा केली.",
+    "detected": "mr-IN",
+    "reply_audio": true,
+    "tts": {
+      "provider": "indic-mms",
+      "model": "facebook/mms-tts-mar"
+    },
+    "asr": {
+      "provider": "amazon-transcribe",
+      "code": "mr-IN",
+      "streaming": true,
+      "numberTranscription": false
+    },
+    "status": "fully tested"
+  },
+  "or-IN": {
+    "unit_total": 10,
+    "unit_passed": 10,
+    "failed": [],
+    "spoken_e2e": true,
+    "heard": "ରେଖା ଏକ ଶହେ ଟଙ୍କା ସଞ୍ଚୟ ଜମା କଲେ।",
+    "detected": "or-IN",
+    "reply_audio": true,
+    "tts": {
+      "provider": "indic-mms",
+      "model": "facebook/mms-tts-ory"
+    },
+    "asr": {
+      "provider": "amazon-transcribe",
+      "code": "or-IN",
+      "streaming": true,
+      "numberTranscription": false
+    },
+    "status": "fully tested"
+  },
+  "pa-IN": {
+    "unit_total": 10,
+    "unit_passed": 10,
+    "failed": [],
+    "spoken_e2e": true,
+    "heard": "ਠੇਖਾ ਨੇ ਸੌ ਰੁਪਏ ਬੱਚਤ ਜਮ੍ਹ ਨਾ ਕੀਤੇ",
+    "detected": "pa-IN",
+    "reply_audio": true,
+    "tts": {
+      "provider": "indic-mms",
+      "model": "facebook/mms-tts-pan"
+    },
+    "asr": {
+      "provider": "amazon-transcribe",
+      "code": "pa-IN",
+      "streaming": true,
+      "numberTranscription": false
+    },
+    "status": "fully tested"
+  },
+  "_meta": {
+    "at": "2026-12-12T10:56:55Z",
+    "note": "Input audio is synthetic speech (Amazon Polly for hi/en, self-hosted MMS-TTS for others), recognised by Amazon Transcribe Streaming with language identification.",
+    "spoken_source": "https://vbjwiej8ec.execute-api.ap-south-1.amazonaws.com"
+  }
+}

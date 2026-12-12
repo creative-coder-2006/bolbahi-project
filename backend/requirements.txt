@@ -1,8 +1,11 @@
-fastapi>=0.115
-uvicorn[standard]>=0.30
-boto3>=1.40
+# Pinned to the versions the 195-test suite and local spoken E2E ran against.
+fastapi==0.168.0
+starlette==1.10.0
+uvicorn[standard]==0.56.0
+boto3==1.44.23
+botocore==1.44.23
 amazon-transcribe==0.6.4
-httpx>=0.27
-indic-transliteration>=2.3
-rapidfuzz>=3.9
-pydantic>=2.8
+httpx==0.29.0
+indic-transliteration==2.3.116
+rapidfuzz==3.14.7
+pydantic==2.14.4

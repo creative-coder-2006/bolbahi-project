@@ -23,4 +23,6 @@ new BolBahiAppStack(app, "BolBahiApp", {
   originSecret,
   alertEmail: app.node.tryGetContext("alertEmail") || "bolbahi.project@gmail.com",
   monthlyBudgetUsd: Number(app.node.tryGetContext("budgetUsd") || 60),
+  existingKeyArn: app.node.tryGetContext("existingKeyArn"),
+  useCloudFront: app.node.tryGetContext("useCloudFront") === "true",
 });

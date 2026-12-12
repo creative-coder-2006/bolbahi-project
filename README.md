@@ -8,7 +8,7 @@ attendance, savings, loan repayments, loan requests, corrections, cash reconcili
 A member calls in, enters her PIN, and hears her own balance in her own language. Built for the
 Scaler × Wispr Flow *India Runs on Voice* competition.
 
-**Live:** see `docs/DEPLOYMENT.md` for the current URL · **Demo:** [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md)
+**Live:** https://vbjwiej8ec.execute-api.ap-south-1.amazonaws.com · **Demo:** [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · **Deployment notes:** [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
 
 ## What makes it different
 
@@ -36,8 +36,8 @@ All runtime services run on AWS in **ap-south-1 (Mumbai)**. Details and diagrams
 
 | Layer | Service |
 |---|---|
-| Frontend | React + TypeScript + Vite + Tailwind, S3 + CloudFront (Noto fonts for all 10 scripts, self-hosted) |
-| Voice transport | WebSocket through CloudFront → ALB → ECS Fargate |
+| Frontend | React + TypeScript + Vite + Tailwind, Noto fonts for all 10 scripts (self-hosted); served by the API container behind API Gateway (S3 + CloudFront path ready once the account is verified for CloudFront) |
+| Voice transport | HTTPS per-utterance upload via API Gateway HTTP API → VPC link → internal ALB → ECS Fargate (WebSocket streaming with live captions when served via CloudFront or locally) |
 | Speech recognition | Amazon Transcribe Streaming, constrained language identification (≤ 5 candidates) |
 | Understanding | Deterministic multilingual lexicon parser; Amazon Bedrock (Claude Haiku 4.5) guarded fallback |
 | Speech output | Amazon Polly *Kajal* (hi-IN, en-IN) + self-hosted Meta MMS-TTS sidecar for the other 9 languages |

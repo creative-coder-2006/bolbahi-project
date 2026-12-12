@@ -23,6 +23,8 @@ import * as sns from "aws-cdk-lib/aws-sns";
 import * as subs from "aws-cdk-lib/aws-sns-subscriptions";
 import * as budgets from "aws-cdk-lib/aws-budgets";
 import * as cloudtrail from "aws-cdk-lib/aws-cloudtrail";
+import * as apigwv2 from "aws-cdk-lib/aws-apigatewayv2";
+import * as apigwInt from "aws-cdk-lib/aws-apigatewayv2-integrations";
 
 export interface AppProps extends cdk.StackProps {
   imageTag: string;
@@ -30,6 +32,9 @@ export interface AppProps extends cdk.StackProps {
   originSecret: string;
   alertEmail: string;
   monthlyBudgetUsd: number;
+  existingKeyArn?: string;
+  /** CloudFront needs a verified account. Until then the public HTTPS entry is API Gateway. */
+  useCloudFront: boolean;
 }
 
 export class BolBahiAppStack extends cdk.Stack {
@@ -37,21 +42,30 @@ export class BolBahiAppStack extends cdk.Stack {
     super(scope, id, props);
 
     // ---------------- security & data
-    const key = new kms.Key(this, "DataKey", { alias: "alias/bolbahi-data", enableKeyRotation: true,
-      description: "BolBahi financial records + logs", removalPolicy: cdk.RemovalPolicy.RETAIN });
-    key.addToResourcePolicy(new iam.PolicyStatement({
-      principals: [new iam.ServicePrincipal(`logs.${this.region}.amazonaws.com`)],
-      actions: ["kms:Encrypt*", "kms:Decrypt*", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:Describe*"],
-      resources: ["*"],
-    }));
-
-    const table = new dynamodb.Table(this, "Ledger", {
-      tableName: "bolbahi", partitionKey: { name: "PK", type: dynamodb.AttributeType.STRING },
-      sortKey: { name: "SK", type: dynamodb.AttributeType.STRING }, billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
-      encryption: dynamodb.TableEncryption.CUSTOMER_MANAGED, encryptionKey: key,
-      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
-      deletionProtection: true, removalPolicy: cdk.RemovalPolicy.RETAIN,
-    });
+    // The ledger table and its KMS key are RETAINED (financial records outlive any stack). If they already
+    // exist (props.existingKeyArn), the stack adopts them instead of creating new ones.
+    let key: kms.IKey;
+    let table: dynamodb.ITable;
+    if (props.existingKeyArn) {
+      key = kms.Key.fromKeyArn(this, "DataKey", props.existingKeyArn);
+      table = dynamodb.Table.fromTableAttributes(this, "Ledger", { tableName: "bolbahi", encryptionKey: key });
+    } else {
+      const k = new kms.Key(this, "DataKey", { alias: "alias/bolbahi-data", enableKeyRotation: true,
+        description: "BolBahi financial records + logs", removalPolicy: cdk.RemovalPolicy.RETAIN });
+      k.addToResourcePolicy(new iam.PolicyStatement({
+        principals: [new iam.ServicePrincipal(`logs.${this.region}.amazonaws.com`)],
+        actions: ["kms:Encrypt*", "kms:Decrypt*", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:Describe*"],
+        resources: ["*"],
+      }));
+      key = k;
+      table = new dynamodb.Table(this, "Ledger", {
+        tableName: "bolbahi", partitionKey: { name: "PK", type: dynamodb.AttributeType.STRING },
+        sortKey: { name: "SK", type: dynamodb.AttributeType.STRING }, billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+        encryption: dynamodb.TableEncryption.CUSTOMER_MANAGED, encryptionKey: k,
+        pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+        deletionProtection: true, removalPolicy: cdk.RemovalPolicy.RETAIN,
+      });
+    }
 
     const originSecret = new secrets.Secret(this, "OriginSecret", {
       secretName: "bolbahi/origin-verify", secretStringValue: cdk.SecretValue.unsafePlainText(props.originSecret),
@@ -106,7 +120,12 @@ export class BolBahiAppStack extends cdk.Stack {
     api.addContainerDependencies({ container: tts, condition: ecs.ContainerDependencyCondition.START });
 
     const albSg = new ec2.SecurityGroup(this, "AlbSg", { vpc, description: "BolBahi ALB" });
-    albSg.addIngressRule(ec2.Peer.prefixList(cloudFrontPrefixList(this.region)), ec2.Port.tcp(80), "CloudFront origin-facing only");
+    const linkSg = new ec2.SecurityGroup(this, "VpcLinkSg", { vpc, description: "API Gateway VPC link" });
+    if (props.useCloudFront) {
+      albSg.addIngressRule(ec2.Peer.prefixList(cloudFrontPrefixList(this.region)), ec2.Port.tcp(80), "CloudFront origin-facing only");
+    } else {
+      albSg.addIngressRule(linkSg, ec2.Port.tcp(80), "API Gateway VPC link only");
+    }
     const svcSg = new ec2.SecurityGroup(this, "SvcSg", { vpc, description: "BolBahi tasks" });
     svcSg.addIngressRule(albSg, ec2.Port.tcp(8000), "ALB to API");
 
@@ -115,15 +134,40 @@ export class BolBahiAppStack extends cdk.Stack {
       healthCheckGracePeriod: cdk.Duration.seconds(300), minHealthyPercent: 100, maxHealthyPercent: 200,
       circuitBreaker: { rollback: true }, serviceName: "bolbahi" });
 
-    const alb = new elbv2.ApplicationLoadBalancer(this, "Alb", { vpc, internetFacing: true, securityGroup: albSg,
-      idleTimeout: cdk.Duration.seconds(300), dropInvalidHeaderFields: true });
+    const alb = new elbv2.ApplicationLoadBalancer(this, "Alb", { vpc, internetFacing: props.useCloudFront, securityGroup: albSg,
+      idleTimeout: cdk.Duration.seconds(300), dropInvalidHeaderFields: true,
+      vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC } });
     const listener = alb.addListener("Http", { port: 80, open: false });
     listener.addTargets("Api", { port: 8000, protocol: elbv2.ApplicationProtocol.HTTP,
       targets: [service.loadBalancerTarget({ containerName: "api", containerPort: 8000 })],
       healthCheck: { path: "/api/health", healthyHttpCodes: "200", interval: cdk.Duration.seconds(20) },
       deregistrationDelay: cdk.Duration.seconds(20) });
 
-    // ---------------- frontend + CDN (single HTTPS origin; required for microphone access)
+    // ---------------- public HTTPS entry (required for microphone access)
+    let publicUrl: string;
+    if (!props.useCloudFront) {
+      // API Gateway HTTP API -> VPC link -> internal ALB. The container also serves the frontend.
+      // HTTP APIs do not proxy WebSockets, so the browser uses per-utterance HTTPS upload.
+      const link = new apigwv2.VpcLink(this, "VpcLink", { vpc, subnets: { subnetType: ec2.SubnetType.PUBLIC },
+        securityGroups: [linkSg] });
+      const integ = new apigwInt.HttpAlbIntegration("AlbIntegration", listener, { vpcLink: link,
+        parameterMapping: new apigwv2.ParameterMapping().appendHeader("X-Origin-Verify",
+          apigwv2.MappingValue.custom(props.originSecret)) });
+      const http = new apigwv2.HttpApi(this, "HttpApi", { apiName: "bolbahi", defaultIntegration: integ,
+        description: "BolBahi public HTTPS endpoint" });
+      const stage = http.defaultStage!.node.defaultChild as apigwv2.CfnStage;
+      stage.defaultRouteSettings = { throttlingBurstLimit: 200, throttlingRateLimit: 100 };
+      publicUrl = http.apiEndpoint;
+    } else {
+      publicUrl = this.cloudFront(alb, props);
+    }
+
+    new cdk.CfnOutput(this, "Url", { value: publicUrl });
+    this.background(table, key, props, alb);
+    new cdk.CfnOutput(this, "TableName", { value: table.tableName });
+  }
+
+  private cloudFront(alb: elbv2.ApplicationLoadBalancer, props: AppProps): string {
     const site = new s3.Bucket(this, "Site", { blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       encryption: s3.BucketEncryption.S3_MANAGED, enforceSSL: true,
       removalPolicy: cdk.RemovalPolicy.DESTROY, autoDeleteObjects: true });
@@ -148,7 +192,10 @@ export class BolBahiAppStack extends cdk.Stack {
       sources: [s3deploy.Source.asset(path.join(__dirname, "..", "..", "frontend", "dist"))],
       destinationBucket: site, distribution: dist, distributionPaths: ["/*"], memoryLimit: 512,
     });
+    return `https://${dist.distributionDomainName}`;
+  }
 
+  private background(table: dynamodb.ITable, key: kms.IKey, props: AppProps, alb: elbv2.ApplicationLoadBalancer) {
     // ---------------- background: hourly audit-chain verification (Lambda + EventBridge)
     const verifier = new lambda.Function(this, "AuditVerifier", {
       runtime: lambda.Runtime.PYTHON_3_12, handler: "audit_verify.handler", timeout: cdk.Duration.seconds(60),
@@ -194,9 +241,6 @@ export class BolBahiAppStack extends cdk.Stack {
     new cloudtrail.Trail(this, "Trail", { trailName: "bolbahi-trail", bucket: trailBucket,
       isMultiRegionTrail: true, includeGlobalServiceEvents: true, enableFileValidation: true });
 
-    new cdk.CfnOutput(this, "Url", { value: `https://${dist.distributionDomainName}` });
-    new cdk.CfnOutput(this, "TableName", { value: table.tableName });
-    new cdk.CfnOutput(this, "AlbDns", { value: alb.loadBalancerDnsName });
   }
 }
 

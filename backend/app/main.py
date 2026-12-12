@@ -90,7 +90,11 @@ def health():
 
 @app.get("/api/languages")
 def languages():
-    caps = json.loads(CAPABILITY_FILE.read_text(encoding="utf-8")) if CAPABILITY_FILE.exists() else {}
+    published = STORE.get("META", "CAPABILITY")          # written by scripts/capability_report.py --publish
+    if published:
+        caps = json.loads(published["data"])
+    else:
+        caps = json.loads(CAPABILITY_FILE.read_text(encoding="utf-8")) if CAPABILITY_FILE.exists() else {}
     rows = []
     for p in registry.all_packs():
         rows.append({"locale": p.locale, "englishName": p.english_name, "nativeName": p.native_name,
@@ -182,12 +186,30 @@ async def audio_turn(sid: str, request: Request, identify: bool = True, authoriz
     if body[:4] == b"RIFF":
         body = tts.wav_to_pcm16k(body)
     lang, opts, lid = _asr_options(sid)
-    res = await asr.transcribe_bytes(body, lang, opts, identify and lid)
+    res = await _transcribe_arbitrated(sid, body, lang, opts, identify and lid)
     if not res.text:
         return {"asr": res.__dict__, "turn": None}
     r = await asyncio.to_thread(conv.handle_text, sid, res.text, {"locale": res.locale, "confidence": res.confidence},
                                 token)
     return {"asr": res.__dict__, "turn": await asyncio.to_thread(_turn_json, r)}
+
+
+async def _transcribe_arbitrated(sid: str, pcm: bytes, lang: str, opts: list[str], identify: bool) -> "asr.AsrResult":
+    """Language-identification second pass. Short utterances are often mis-identified
+    (Kannada "ನಗದು ಎಣಿಕೆ" heard as English "Na."). If LID picked a language other than the
+    session's AND the result is not understood, re-transcribe the same audio in the session
+    language and keep whichever hypothesis BolBahi understands. Explicit switch commands
+    ("ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡಿ") are understood on the first pass, so switching still works."""
+    res = await asr.transcribe_bytes(pcm, lang, opts, identify)
+    if not identify or not res.text or res.locale in (None, lang):
+        return res
+    if await asyncio.to_thread(conv.understands, sid, res.text, res.locale):
+        return res
+    alt = await asr.transcribe_bytes(pcm, lang, [lang], False)
+    if alt.text and await asyncio.to_thread(conv.understands, sid, alt.text, lang):
+        alt.mode = f"fixed-retry (LID said {res.locale}: {res.text!r})"
+        return alt
+    return res
 
 
 class TtsReq(BaseModel):
@@ -228,7 +250,25 @@ async def call(ws: WebSocket):
         async def partial(text, loc):
             await send({"type": "partial", "text": text, "locale": loc})
         t0 = time.time()
-        res = await asr.transcribe(q, lang, opts, identify, partial)
+        buf: list[bytes] = []
+        tee: asyncio.Queue = asyncio.Queue()
+
+        async def copy():
+            while True:
+                ch = await q.get()
+                await tee.put(ch)
+                if ch is None:
+                    break
+                buf.append(ch)
+        copier = asyncio.create_task(copy())
+        res = await asr.transcribe(tee, lang, opts, identify, partial)
+        await copier
+        if identify and res.text and res.locale not in (None, lang) and \
+                not await asyncio.to_thread(conv.understands, sid, res.text, res.locale):
+            alt = await asr.transcribe_bytes(b"".join(buf), lang, [lang], False)
+            if alt.text and await asyncio.to_thread(conv.understands, sid, alt.text, lang):
+                alt.mode = f"fixed-retry (LID said {res.locale})"
+                res = alt
         await send({"type": "final", "text": res.text, "locale": res.locale, "confidence": res.confidence,
                     "mode": res.mode, "options": res.options, "error": res.error, "latency_ms": int((time.time() - t0) * 1000)})
         if res.text:
@@ -405,3 +445,21 @@ def demo_members():
 def demo_reset():
     reset(STORE)
     return {"ok": True}
+
+
+# ------------------------------------------------------------------ static frontend (API Gateway mode)
+STATIC_DIR = Path(os.environ.get("STATIC_DIR", Path(__file__).resolve().parents[1] / "static"))
+if STATIC_DIR.is_dir():
+    from fastapi.responses import FileResponse
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith(("api/", "ws/")):
+            raise HTTPException(404)
+        f = STATIC_DIR / path
+        if path and f.is_file() and STATIC_DIR in f.resolve().parents:
+            return FileResponse(f)
+        return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})

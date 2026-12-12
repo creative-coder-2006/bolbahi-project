@@ -169,3 +169,20 @@ def test_bulk_savings_hindi(conv, ledger):
     assert "m01" not in entries and "m03" not in entries
     assert entries["m02"] == 5000
     assert len(entries) == 10 and sum(entries.values()) == 9 * 10000 + 5000
+
+
+ASR_GARBLED = [
+    # Real Amazon Transcribe outputs from the spoken E2E run (synthetic voices), name misheard.
+    ("ਠੇਖਾ ਨੇ ਸੌ ਰੁਪਏ ਬੱਚਤ ਜਮ੍ਹ ਨਾ ਕੀਤੇ", "m01", 100),      # ਰੇਖਾ heard as ਠੇਖਾ
+    ("வேக ₹100 சேமிப்பாகச் செலுத்தினார்.", "m01", 100),        # ரேகா heard as வேக
+    ("రేక వంద రూపాయలు పొదుపు జమ చేశారు.", "m01", 100),
+    ("রেখা ৳100 সঞ্চয় জমা দিয়েছেন।", "m01", 100),                 # Bengali taka sign
+]
+
+
+@pytest.mark.parametrize("text,member,rupees", ASR_GARBLED)
+def test_asr_garbled_names_single_best_match(ledger, text, member, rupees):
+    res = NameResolver([MemberRef(m["member_id"], m["names"], m["aliases"]) for m in ledger.members()])
+    it = parse(text, "hi-IN", res)
+    assert it.intent == "RECORD_SAVING"
+    assert it.entries == [{"member_id": member, "amount_paise": rupees * 100}], it.entries

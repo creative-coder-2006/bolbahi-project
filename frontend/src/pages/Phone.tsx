@@ -56,15 +56,46 @@ export default function Phone() {
     }
   }, [lang, setLang, speakerOn]);
 
+  // Transport: WebSocket (live partial captions) where the edge supports it; otherwise HTTPS
+  // per-utterance upload (API Gateway). Conversation state lives server-side either way.
+  const transport = useRef<"ws" | "http">("ws");
+  const chunks = useRef<ArrayBuffer[]>([]);
+  const authHdr = () => ({ Authorization: `Bearer ${sessRef.current?.token}` });
+  const httpTurn = async (path: string, body: unknown) => {
+    try {
+      const r = await api<Turn>(`/api/sessions/${sessRef.current!.session_id}/${path}`, { method: "POST", body: JSON.stringify(body), headers: authHdr() });
+      setNet("up");
+      onTurn(r);
+    } catch { setNet("down"); }
+    setMic("idle");
+  };
+  const httpAudio = async (pcm: Blob) => {
+    try {
+      const r = await fetch(`/api/sessions/${sessRef.current!.session_id}/audio`, { method: "POST", body: pcm, headers: { ...authHdr(), "Content-Type": "application/octet-stream" } });
+      const d = await r.json();
+      setNet("up");
+      if (d.asr?.text) push({ role: "user", text: d.asr.text, locale: d.asr.locale, detected: d.asr.locale, confidence: d.asr.confidence });
+      if (d.turn) onTurn(d.turn); else push({ role: "system", text: t(lang, "noSpeech") });
+    } catch { setNet("down"); }
+    setMic("idle");
+  };
+
   const connect = useCallback((s: { session_id: string; token: string }) => {
+    if (transport.current === "http") { setCall("connected"); return; }
+    let ready = false;
+    const fallback = () => { if (!ready && transport.current === "ws") { transport.current = "http"; ws.current = null; setNet("up"); setCall("connected"); } };
+    const timer = setTimeout(fallback, 3500);
     const sock = new WebSocket(wsUrl("/ws/call"));
     ws.current = sock;
     sock.onopen = () => { setNet("up"); sock.send(JSON.stringify({ type: "hello", ...s })); };
+    sock.onerror = () => { clearTimeout(timer); fallback(); };
     sock.onclose = () => {
+      if (!ready) return;
       setNet("down");
       if (sessRef.current) setTimeout(() => sessRef.current && connect(sessRef.current), 1500); // auto-reconnect, state is server-side
     };
     sock.onmessage = (ev) => {
+      if (!ready) { ready = true; clearTimeout(timer); }
       const d = JSON.parse(ev.data);
       if (d.type === "ready") { setCall("connected"); setSession(d.session); }
       else if (d.type === "partial") setPartial(d.text);
@@ -121,21 +152,25 @@ export default function Phone() {
     setShowKeypad(false);
   }
 
+  const live = () => transport.current === "http" || ws.current?.readyState === 1;
+
   async function startMic() {
-    if (!ws.current || ws.current.readyState !== 1) return;
+    if (!live()) return;
     stopPlayback(); setSpeaking(false);
     try {
       const m = new MicCapture();
       micRef.current = m;
+      chunks.current = [];
       silence.current = { heard: false, quietSince: 0, started: Date.now() };
       m.onChunk = (pcm, peak) => {
-        ws.current?.readyState === 1 && ws.current.send(pcm);
+        if (transport.current === "http") chunks.current.push(pcm);
+        else if (ws.current?.readyState === 1) ws.current.send(pcm);
         const s = silence.current, tnow = Date.now();
         if (peak > 0.06) { s.heard = true; s.quietSince = 0; } else if (s.heard && !s.quietSince) s.quietSince = tnow;
         // Auto end-of-utterance: 1.2 s of quiet after speech, or 15 s max.
         if ((s.heard && s.quietSince && tnow - s.quietSince > 1200) || tnow - s.started > 15000) stopMic(true);
       };
-      ws.current.send(JSON.stringify({ type: "start", identify: true }));
+      if (transport.current === "ws") ws.current!.send(JSON.stringify({ type: "start", identify: true }));
       await m.start();
       setMic("listening");
       setMicError(false);
@@ -148,29 +183,42 @@ export default function Phone() {
 
   async function stopMic(send = true) {
     const m = micRef.current;
+    if (!m) return;
     micRef.current = null;
-    if (m) await m.stop();
-    if (send && ws.current?.readyState === 1) { ws.current.send(JSON.stringify({ type: "stop" })); setMic("processing"); }
+    await m.stop();
+    if (!send) return;
+    setMic("processing");
+    if (transport.current === "http") httpAudio(new Blob(chunks.current));
+    else if (ws.current?.readyState === 1) ws.current.send(JSON.stringify({ type: "stop" }));
   }
 
   function key(k: string) {
     beep(k);
-    ws.current?.readyState === 1 && ws.current.send(JSON.stringify({ type: "keypad", key: k }));
+    if (transport.current === "http") httpTurn("keypad", { key: k });
+    else if (ws.current?.readyState === 1) ws.current.send(JSON.stringify({ type: "keypad", key: k }));
   }
   function sendText(text: string, locale?: string) {
     if (!text.trim()) return;
     push({ role: "user", text, locale: locale || lang });
     setMic("processing");
-    ws.current?.send(JSON.stringify({ type: "text", text, locale }));
+    if (transport.current === "http") httpTurn("text", { text, locale });
+    else ws.current?.send(JSON.stringify({ type: "text", text, locale }));
   }
-  function speakForMe(text: string, locale: string) {
+  async function speakForMe(text: string, locale: string) {
     push({ role: "system", text: `🔊 ${t(lang, "speakForMe")}: “${text}”` });
     setMic("processing");
-    ws.current?.send(JSON.stringify({ type: "speak_for_me", text, locale }));
+    if (transport.current === "ws") { ws.current?.send(JSON.stringify({ type: "speak_for_me", text, locale })); return; }
+    // Synthesise the line, then send the audio through the same real Transcribe path as a microphone.
+    const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, locale, format: "pcm16k" }) });
+    if (!r.ok) { setMic("idle"); return; }
+    setMic("listening");
+    await httpAudio(await r.blob());
   }
   function changeLanguage(l: Locale) {
     setLang(l);
-    if (call === "connected") ws.current?.send(JSON.stringify({ type: "language", locale: l }));
+    if (call !== "connected") return;
+    if (transport.current === "http") httpTurn("language", { locale: l });
+    else ws.current?.send(JSON.stringify({ type: "language", locale: l }));
   }
 
   const elapsed = startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;

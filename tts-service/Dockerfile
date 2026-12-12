@@ -1,8 +1,9 @@
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 HF_HOME=/models HF_HUB_OFFLINE=0
 WORKDIR /srv
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
- && pip install --no-cache-dir "transformers>=4.44,<5" fastapi "uvicorn[standard]" numpy pydantic
+# Same versions as the locally verified environment (transformers 4.x tokenises Indic scripts differently).
+RUN pip install --no-cache-dir torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu \
+ && pip install --no-cache-dir "transformers==5.27.1" fastapi "uvicorn[standard]" numpy pydantic
 # Bake the open-weight models into the image (pulled once at build time).
 RUN python -c "from transformers import AutoTokenizer, VitsModel; \
 [ (AutoTokenizer.from_pretrained(m), VitsModel.from_pretrained(m)) for m in \

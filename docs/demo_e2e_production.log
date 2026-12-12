@@ -1,0 +1,53 @@
+🗣 [hi-IN] बैठक शुरू करो, सुनीता आज नहीं आई
+   heard[hi-IN]: बैठक शुरू करो सुनीता आज नहीं आई।
+   → COMMITTED START_MEETING | बैठक शुरू हो गई। 12 में से 11 सदस्य मौजूद हैं। अब बचत बोलिए।  (3.9s, voice=Kajal)
+🗣 [hi-IN] रेखा ने सौ रुपये बचत जमा किए
+   heard[hi-IN]: रेखा ने एक सौ रूपये बचत जमा किये।
+   → AWAITING_CONFIRMATION RECORD_SAVING | रेखा ने ₹100 बचत जमा किए। क्या यह सही है? हाँ या नहीं बोलिए।  (3.6s, voice=Kajal)
+  ✅ Hindi saving read back, awaiting confirmation
+🗣 [hi-IN] हाँ, सही है
+   heard[hi-IN]: हाँ, सही है।
+   → COMMITTED YES | हो गया, दर्ज कर लिया।  (1.4s, voice=Kajal)
+  ✅ Hindi confirmation committed
+🗣 [kn-IN] ಈಗ ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡಿ
+   heard[kn-IN]: ಈಗ ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡಿ,
+   → COMMITTED SWITCH_LANGUAGE | ಸರಿ, ಈಗ ನಾನು ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ.  (5.2s, voice=facebook/mms-tts-kan)
+  ✅ switched to Kannada; meeting still open
+🗣 [kn-IN] ಮೀನಾ ಇನ್ನೂರು ರೂಪಾಯಿ ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದರು
+   heard[kn-IN]: ಮೀನಾ ಇನ್ನೂರು ರೂಪಾಯಿ ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದರು.
+   → AWAITING_CONFIRMATION RECORD_SAVING | ಮೀನಾ ಅವರು ₹200 ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದ್ದಾರೆ. ಇದು ಸರಿಯೇ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.  (8.9s, voice=facebook/mms-tts-kan)
+🗣 [kn-IN] ಹೌದು, ಸರಿ
+   heard[kn-IN]: ಹೌದು ಸೇ
+   → COMMITTED YES | ಆಯಿತು, ದಾಖಲಿಸಲಾಗಿದೆ.  (1.5s, voice=facebook/mms-tts-kan)
+  ✅ Kannada saving committed
+🗣 [kn-IN] ಸುನೀತಾ ಸಾವಿರ ರೂಪಾಯಿ ಕಂತು ಕಟ್ಟಿದ್ದಾರೆ
+   heard[kn-IN]: ಸುನೀತಾ ಸಾವಿರ ರೂಪಾಯಿ ಕಂತು ಕಟ್ಟಿದ್ದಾರೆ,
+   → AWAITING_CONFIRMATION RECORD_REPAYMENT | ಸುನೀತಾ ಅವರು ₹1,000 ಕಂತು ಕಟ್ಟಿದ್ದಾರೆ: ₹120 ಬಡ್ಡಿ ಮತ್ತು ₹880 ಅಸಲು. ಉಳಿದ ಸಾಲ ₹5,120. ಇದು ಸರಿಯೇ?  (12.7s, voice=facebook/mms-tts-kan)
+  ✅ repayment split ₹120 interest + ₹880 principal
+🗣 [kn-IN] ಹೌದು, ಸರಿ
+   heard[kn-IN]: ಹೌದು ಸೇ
+   → COMMITTED YES | ಆಯಿತು, ದಾಖಲಿಸಲಾಗಿದೆ.  (0.6s, voice=facebook/mms-tts-kan)
+🗣 [kn-IN] ಪೆಟ್ಟಿಗೆಯ ನಗದು ಎಣಿಕೆ ಮಾಡಿ
+   heard[kn-IN]: ಪೆಟ್ಟಿಗೆಯ ನದದು ಎಣಿಕೆ ಮಾಡಿ,
+   → COMMITTED CASH_PROMPT | ದಯವಿಟ್ಟು ಪೆಟ್ಟಿಗೆಯ ನಗದು ಎಣಿಸಿ ಒಟ್ಟು ಮೊತ್ತ ಹೇಳಿ.  (5.9s, voice=facebook/mms-tts-kan)
+🗣 [kn-IN] ಹದಿನೈದು ಸಾವಿರ ರೂಪಾಯಿ
+   heard[kn-IN]: ಹದಿನೈದು ಸಾವಿರ ರೂಪಾಯಿ,
+   → COMMITTED CASH_COUNT | ಪೆಟ್ಟಿಗೆಯಲ್ಲಿ ₹16,300 ಇರಬೇಕು, ಆದರೆ ನೀವು ₹15,000 ಎಣಿಸಿದ್ದೀರಿ. ₹1,300 ವ್ಯತ್ಯಾಸ ಇದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಎಣಿಸಿ.  (6.1s, voice=facebook/mms-tts-kan)
+  ✅ wrong count → recount requested (−₹1,300)
+🗣 [kn-IN] ಹದಿನಾರು ಸಾವಿರದ ಮುನ್ನೂರು ರೂಪಾಯಿ
+   heard[kn-IN]: ಹದಿನಾರು ಸಾವಿರದ ಮುನ್ನೂರು ರೂಪಾಯಿ
+   → COMMITTED CASH_COUNT | ನಗದು ಸರಿಯಾಗಿದೆ: ₹16,300.  (2.9s, voice=facebook/mms-tts-kan)
+  ✅ recount matched ₹16,300
+  ✅ Rekha authenticated with PIN
+🗣 [te-IN] తెలుగులో మాట్లాడండి
+   heard[te-IN]: తెలుగులో మాట్లాడండి.
+   → AUTHENTICATED SWITCH_LANGUAGE | సరే, ఇప్పుడు నేను తెలుగులో మాట్లాడతాను.  (3.2s, voice=facebook/mms-tts-tel)
+  ✅ member switched to Telugu
+🗣 [te-IN] నా పొదుపు ఎంత ఉంది
+   heard[te-IN]: నా పొదుపుడు ఎంత ముంది?
+   → AUTHENTICATED BALANCE | రేఖా, మీ మొత్తం పొదుపు ₹2,500. మీకు ఏ అప్పు లేదు.  (3.8s, voice=facebook/mms-tts-tel)
+  ✅ Rekha hears her balance ₹2,500 in Telugu
+  ✅ ledger carries source languages ['hi-IN', 'kn-IN']
+  ✅ audit hash chain intact
+
+DEMO E2E: PASS

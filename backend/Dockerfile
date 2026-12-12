@@ -4,6 +4,7 @@ WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+COPY static ./static
 RUN useradd -r -u 10001 bolbahi
 USER bolbahi
 EXPOSE 8000

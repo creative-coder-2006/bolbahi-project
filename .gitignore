@@ -13,3 +13,4 @@ tmp/
 infra/outputs-*.json
 infra/.last-build
 .claude/settings.local.json
+backend/static/

@@ -22,6 +22,9 @@ from transformers import AutoTokenizer, VitsModel
 MODELS = ["facebook/mms-tts-kan", "facebook/mms-tts-tel", "facebook/mms-tts-tam", "facebook/mms-tts-ben",
           "facebook/mms-tts-guj", "facebook/mms-tts-mal", "facebook/mms-tts-mar", "facebook/mms-tts-ory",
           "facebook/mms-tts-pan"]
+WARMUP = {"facebook/mms-tts-kan": "ನಮಸ್ಕಾರ", "facebook/mms-tts-tel": "నమస్కారం", "facebook/mms-tts-tam": "வணக்கம்",
+          "facebook/mms-tts-ben": "নমস্কার", "facebook/mms-tts-guj": "નમસ્તે", "facebook/mms-tts-mal": "നമസ്കാരം",
+          "facebook/mms-tts-mar": "नमस्कार", "facebook/mms-tts-ory": "ନମସ୍କାର", "facebook/mms-tts-pan": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ"}
 torch.set_num_threads(int(os.environ.get("TTS_THREADS", "2")))
 log = logging.getLogger("indic-tts")
 app = FastAPI(title="BolBahi Indic TTS")
@@ -47,9 +50,9 @@ def preload():
         for m in MODELS:
             try:
                 load(m)
-                with torch.no_grad():  # warm-up
+                with torch.no_grad():  # warm-up with a native-script sample
                     tok, mdl = _models[m]
-                    mdl(**tok("a", return_tensors="pt"))
+                    mdl(**tok(WARMUP[m], return_tensors="pt"))
             except Exception as e:  # keep serving the rest
                 log.error("failed to load %s: %s", m, e)
     threading.Thread(target=run, daemon=True).start()

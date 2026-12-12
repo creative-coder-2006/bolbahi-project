@@ -21,7 +21,7 @@ export const SCENES: Scene[] = [
     { text: "ಹೌದು, ಸರಿ", locale: "kn-IN", note: "Confirm" },
   ]},
   { title: "4 · Cash reconciliation (Kannada)", mode: "meeting", lines: [
-    { text: "ನಗದು ಎಣಿಕೆ", locale: "kn-IN", note: "Ask for the count" },
+    { text: "ಪೆಟ್ಟಿಗೆಯ ನಗದು ಎಣಿಕೆ ಮಾಡಿ", locale: "kn-IN", note: "Ask for the count" },
     { text: "ಹದಿನೈದು ಸಾವಿರ ರೂಪಾಯಿ", locale: "kn-IN", note: "Wrong count → recount requested" },
     { text: "ಹದಿನಾರು ಸಾವಿರದ ಮುನ್ನೂರು ರೂಪಾಯಿ", locale: "kn-IN", note: "Correct count → matched" },
   ]},
