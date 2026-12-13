@@ -21,7 +21,7 @@ from ..lang.numbers import NumberMatch, normalize, parse_numbers, tokenize
 
 INTENT_KEYS = ["all_present", "history", "start_meeting", "close_meeting", "saving", "repayment", "loan_request", "loan", "attendance",
                "absent", "everyone", "everyone_else", "cash_count", "balance", "summary", "group_status", "yes",
-               "no", "correction", "approve", "reject", "help", "goodbye", "months", "speak_in"]
+               "no", "correction", "approve", "reject", "help", "goodbye", "months"]
 
 
 @dataclass
@@ -35,7 +35,6 @@ class Intent:
     amount_paise: int | None = None
     months: int | None = None
     purpose: str | None = None
-    target_language: str | None = None
     absent: list = field(default_factory=list)
     confidence: float = 0.0
     requires_clarification: bool = False
@@ -59,18 +58,6 @@ def _keyword_index() -> dict[str, list[tuple[str, str]]]:
     for k in idx:
         idx[k].sort(key=lambda x: -len(x[0]))
     return idx
-
-
-@lru_cache(maxsize=1)
-def _language_names() -> list[tuple[str, str]]:
-    out = []
-    for p in registry.all_packs():
-        for loc, names in p.raw["languageNames"].items():
-            for n in names:
-                out.append((normalize(n), loc))
-        out.append((normalize(p.native_name), p.locale))
-        out.append((normalize(p.english_name.split(" ")[0]), p.locale))
-    return sorted(set(out), key=lambda x: -len(x[0]))
 
 
 @lru_cache(maxsize=1)
@@ -122,15 +109,6 @@ def find_keywords(text: str, tokens: list[str]) -> dict[str, list[str]]:
     return found
 
 
-def detect_target_language(text: str, tokens: list[str]) -> str | None:
-    for name, loc in _language_names():
-        if len(name) < 3:
-            continue
-        if any(t == name or t.startswith(name) for t in tokens) or (" " in name and name in text):
-            return loc
-    return None
-
-
 def _pick_amount(nums: list[NumberMatch], skip: set[int]) -> NumberMatch | None:
     cands = [n for i, n in enumerate(nums) if i not in skip and n.value > 0]
     if not cands:
@@ -160,12 +138,6 @@ def parse(text: str, locale: str, resolver: NameResolver, context: str | None = 
     for hits in name_hits:
         if len(hits) > 1 and hits[0].score - hits[1].score < NameResolver.AMBIGUITY_GAP and hits[0].score < 100:
             it.ambiguous = [hits[0].member_id, hits[1].member_id]
-
-    # --- language switch
-    target = detect_target_language(norm, toks)
-    if target and ("speak_in" in kw or len(toks) <= 4 or re.search(r"language|भाषा|ಭಾಷೆ|భాష|மொழி", norm)):
-        it.intent, it.target_language, it.confidence = "SWITCH_LANGUAGE", target, 0.95
-        return it
 
     # --- months / purpose
     month_idx: set[int] = set()

@@ -274,13 +274,6 @@
     "purpose": [
       "for"
     ],
-    "speak_in": [
-      "speak in",
-      "talk in",
-      "switch to",
-      "in english please",
-      "change language to"
-    ],
     "all_present": [
       "everyone is present",
       "everyone is here",
@@ -421,7 +414,6 @@
     "closed": "The meeting is closed and sealed. Receipt number {receipt}.",
     "balance": "{name}, your total savings are {savings}. Your outstanding loan is {loan}.",
     "balance_noloan": "{name}, your total savings are {savings}. You have no loan.",
-    "lang_switched": "Okay, I will speak in English now.",
     "help": "You can say: start meeting, savings, repayment, loan request, cash count, summary, or close meeting.",
     "correction_ask": "Okay, please say the correct amount or name.",
     "corrected": "Corrected. The old entry is kept in the audit history.",

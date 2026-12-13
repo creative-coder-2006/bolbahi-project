@@ -113,7 +113,7 @@ _REQUIRED_MESSAGES = [
     "attendance", "rb_saving", "rb_bulk", "rb_repay", "rb_loan", "loan_vote", "loan_approved", "loan_rejected",
     "loan_denied", "reason_liquidity", "reason_limit", "reason_existing", "committed", "cancelled", "ask_repeat",
     "ask_amount", "ask_member", "ambiguous_member", "no_loan", "cash_ask", "cash_ok", "cash_mismatch",
-    "cash_exception", "summary", "close_confirm", "closed", "balance", "balance_noloan", "lang_switched", "help",
+    "cash_exception", "summary", "close_confirm", "closed", "balance", "balance_noloan", "help",
     "correction_ask", "corrected", "duplicate", "not_allowed", "group_status", "goodbye", "language_unclear",
 ]
 

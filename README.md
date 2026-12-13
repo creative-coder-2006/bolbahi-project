@@ -23,8 +23,8 @@ Scaler × Wispr Flow *India Runs on Voice* competition.
   grammar actually heard ("amount guard").
 * **Code-switching** ("Rekha ne hundred rupees savings mein jama kiye", "ಮೀನಾ ಎರಡು ಸಾವಿರ ರೂಪಾಯಿ loan ಕೇಳಿದ್ದಾರೆ") works
   because every pack's vocabulary is active at once and names are matched script-independently.
-* **Switch language mid-transaction** ("ಈಗ ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡಿ"): the pending confirmation is re-read in Kannada and
-  the meeting continues. Language never changes identity or permissions.
+* **One language per call:** the caller picks her language before dialling and it stays fixed for the call, so
+  recognition listens for exactly that language. A meeting can continue across calls in different languages.
 * **Tamper-evident books:** every write appends a SHA-256 hash-chained audit event in the same transaction;
   corrections are reversals, never edits; meetings are sealed with a receipt; an hourly Lambda re-verifies the chain.
 * **Honest capability matrix:** [`docs/LANGUAGE_CAPABILITY.md`](docs/LANGUAGE_CAPABILITY.md) is generated from

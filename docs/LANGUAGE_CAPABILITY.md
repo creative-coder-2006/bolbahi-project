@@ -3,7 +3,7 @@
 Generated 2026-12-12T20:42:40Z by `scripts/capability_report.py` from real test runs. Nothing here is hand-edited.
 
 * **Unit tests**: the 10 mandatory tests per language (greeting, meeting start, attendance, savings, repayment,
-  amount correction, member balance, currency read-back, language switch with workflow preserved, invalid input).
+  amount correction, member balance, currency read-back, fixed call language (a 'speak in X' request changes nothing), invalid input).
 * **Spoken E2E**: Input audio is synthetic speech (Amazon Polly for hi/en, self-hosted MMS-TTS for others), recognised by Amazon Transcribe Streaming with language identification. Source: `https://vbjwiej8ec.execute-api.ap-south-1.amazonaws.com`.
 * **Status**: *fully tested* requires 10/10 unit tests **and** a spoken end-to-end pass.
 

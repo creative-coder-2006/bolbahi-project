@@ -4,7 +4,7 @@ import { LanguagePicker, useLang } from "../App";
 import { api, clearSession, loadSession, sandboxId, saveSession, type Card, type Turn } from "../lib/api";
 import { Mic as MicCapture, play, playBlob, stopPlayback } from "../lib/audio";
 import { SCENES } from "../lib/demoScript";
-import { br, ENGLISH, fmtINR, NATIVE, t, tb, type Locale } from "../lib/i18n";
+import { ENGLISH, fmtINR, NATIVE, t, tb, type Locale } from "../lib/i18n";
 
 type Role = "bookkeeper" | "member";
 type Ev = { id: number; kind: "user" | "bot" | "key" | "system"; text: string; en?: string | null; locale?: string;
@@ -17,11 +17,12 @@ const thresholdFor = (noise: number) => Math.min(0.22, Math.max(0.03, noise * 3.
 let eid = 0;
 
 export default function Phone() {
-  const { lang, setLang } = useLang();
+  const { lang, setLang, setLocked } = useLang();
   const [role, setRole] = useState<Role>("bookkeeper");
   const [consent, setConsent] = useState(() => localStorage.getItem("bolbahi.consent") === "yes");
   const [dialed, setDialed] = useState("");
   const [call, setCall] = useState<"idle" | "ringing" | "live">("idle");
+  useEffect(() => { setLocked(call !== "idle"); return () => setLocked(false); }, [call, setLocked]);
   const [notice, setNotice] = useState("");
   const [startedAt, setStartedAt] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -112,7 +113,6 @@ export default function Phone() {
     setLastTurn(turn);
     setSession(turn.session || {});
     if (turn.display || turn.cards?.length) push({ kind: "bot", text: turn.display, en: turn.display_en, locale: turn.language, turn });
-    if (turn.language && turn.language !== lang) setLang(turn.language as Locale);
     const pending = !!turn.session?.pending;
     if (pending) { if (pendingTurn.current !== turn) reminder.current.count = 0; pendingTurn.current = turn; }
     else { pendingTurn.current = null; clearReminder(); }
@@ -265,8 +265,7 @@ export default function Phone() {
   }
 
   function changeLanguage(l: Locale) {
-    setLang(l);
-    if (call === "live") post("language", { locale: l });
+    if (call === "idle") setLang(l);   // fixed for the whole call once dialled
   }
 
   async function speakForMe(text: string, locale: string) {
@@ -294,49 +293,49 @@ export default function Phone() {
       {/* ======================= PHONE ======================= */}
       <section className="space-y-3">
         <div className="grid grid-cols-2 gap-2">
-          <label className="text-xs text-white/60">
+          <label className="text-xs text-slate-600">
             <span lang={lang}>{tb(lang, "role")}</span>
             <div className="relative mt-1">
               <select value={role} disabled={call !== "idle"} onChange={(e) => setRole(e.target.value as Role)}
-                className="w-full appearance-none rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 pr-8 text-sm font-semibold text-white disabled:opacity-50">
-                <option value="bookkeeper" className="bg-[#141a2e]">{tb(lang, "roleBookkeeper")}</option>
-                <option value="member" className="bg-[#141a2e]">{tb(lang, "roleMember")}</option>
+                className="w-full appearance-none rounded-xl border border-slate-300 bg-white px-3 py-2.5 pr-8 text-sm font-semibold text-slate-900 disabled:opacity-50">
+                <option value="bookkeeper" className="bg-white">{tb(lang, "roleBookkeeper")}</option>
+                <option value="member" className="bg-white">{tb(lang, "roleMember")}</option>
               </select>
-              <ChevronDown size={16} className="pointer-events-none absolute right-2.5 top-3 text-white/50" />
+              <ChevronDown size={16} className="pointer-events-none absolute right-2.5 top-3 text-slate-500" />
             </div>
           </label>
-          <div className="text-xs text-white/60">
+          <div className="text-xs text-slate-600">
             <span lang={lang}>{tb(lang, "language")}</span>
-            <div className="mt-1"><LanguagePicker value={lang} onChange={changeLanguage} compact /></div>
+            <div className="mt-1"><LanguagePicker value={lang} onChange={changeLanguage} compact disabled={call !== "idle"} /></div>
           </div>
         </div>
 
-        <div className="relative mx-auto w-full max-w-[400px] overflow-hidden rounded-[2.6rem] border border-white/10 bg-gradient-to-b from-[#151c35] to-[#0c1122] p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,.75)]">
+        <div className="relative mx-auto w-full max-w-[400px] overflow-hidden rounded-[2.6rem] border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,.75)]">
           {/* display */}
-          <div className="mb-4 min-h-[128px] rounded-3xl bg-black/30 px-4 py-3 text-center">
+          <div className="mb-4 min-h-[128px] rounded-3xl bg-slate-50 px-4 py-3 text-center">
             {call === "idle" ? (
               <>
-                <div className="text-[11px] uppercase tracking-widest text-white/40" lang={lang}>{tb(lang, "dialHint")}</div>
+                <div className="text-[11px] uppercase tracking-widest text-slate-500" lang={lang}>{tb(lang, "dialHint")}</div>
                 <div className="mt-1 flex items-center justify-center gap-2">
-                  <div className="min-h-[44px] font-mono text-4xl tracking-[0.2em]">{dialed || <span className="text-white/20">999</span>}</div>
-                  {dialed && <button onClick={() => setDialed((d) => d.slice(0, -1))} aria-label="delete" className="rounded-full p-2 text-white/60 hover:bg-white/10"><Delete size={20} /></button>}
+                  <div className="min-h-[44px] font-mono text-4xl tracking-[0.2em]">{dialed || <span className="text-slate-300">999</span>}</div>
+                  {dialed && <button onClick={() => setDialed((d) => d.slice(0, -1))} aria-label="delete" className="rounded-full p-2 text-slate-600 hover:bg-slate-100"><Delete size={20} /></button>}
                 </div>
-                {notice && <div lang={lang} className="mt-1 text-xs text-rose-300">{notice}</div>}
+                {notice && <div lang={lang} className="mt-1 text-xs text-rose-600">{notice}</div>}
               </>
             ) : (
               <>
-                <div className="flex items-center justify-center gap-2 text-sm text-white/60">
+                <div className="flex items-center justify-center gap-2 text-sm text-slate-600">
                   <span className="grid h-6 w-6 place-items-center rounded-full bg-gradient-to-br from-amber-300 to-orange-500 text-[11px] font-black text-[#0b1020]">ब</span>
                   BolBahi · {NUMBER}
                 </div>
                 <div className="mt-1 font-mono text-3xl">{call === "ringing" ? "…" : `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`}</div>
-                <div className="mt-1 text-xs text-white/50">{tb(lang, isMember ? "role_member" : "role_bookkeeper")} · <span lang={session.language || lang}>{NATIVE[(session.language || lang) as Locale]}</span></div>
+                <div className="mt-1 text-xs text-slate-500">{tb(lang, isMember ? "role_member" : "role_bookkeeper")} · <span lang={session.language || lang}>{NATIVE[(session.language || lang) as Locale]}</span></div>
                 <div className="mt-2 flex items-center justify-center gap-2 text-xs">
                   <span className={`h-2 w-2 rounded-full ${muted ? "bg-rose-400" : phase === "speaking" ? "bg-amber-300" : "bg-emerald-400"}`} />
-                  <span lang={lang} className="text-white/70">{phaseLabel}</span>
+                  <span lang={lang} className="text-slate-700">{phaseLabel}</span>
                   {!muted && (phase === "listening" || phase === "hearing") && (
-                    <span className="relative h-2 w-24 overflow-hidden rounded bg-white/10" title={`mic level / voice threshold ${threshold.toFixed(3)}`}>
-                      <span className={`block h-full ${level > threshold ? "bg-emerald-400" : "bg-white/40"}`} style={{ width: `${Math.min(100, level * 300)}%` }} />
+                    <span className="relative h-2 w-24 overflow-hidden rounded bg-slate-100" title={`mic level / voice threshold ${threshold.toFixed(3)}`}>
+                      <span className={`block h-full ${level > threshold ? "bg-emerald-400" : "bg-slate-300"}`} style={{ width: `${Math.min(100, level * 300)}%` }} />
                       <span className="absolute top-0 h-full w-0.5 bg-amber-300" style={{ left: `${Math.min(100, threshold * 300)}%` }} />
                     </span>)}
                 </div>
@@ -351,9 +350,9 @@ export default function Phone() {
               const yesNo = pending && (k === "1" || k === "0");
               return (
                 <button key={k} onClick={() => pressKey(k)}
-                  className={`flex h-[68px] flex-col items-center justify-center rounded-full transition active:scale-95 ${yesNo ? (k === "1" ? "bg-emerald-500/30 ring-2 ring-emerald-400" : "bg-rose-500/25 ring-2 ring-rose-400") : "bg-white/10 hover:bg-white/15"}`}>
+                  className={`flex h-[68px] flex-col items-center justify-center rounded-full transition active:scale-95 ${yesNo ? (k === "1" ? "bg-emerald-100 ring-2 ring-emerald-400" : "bg-rose-100 ring-2 ring-rose-400") : "bg-slate-100 hover:bg-slate-200"}`}>
                   <span className="text-[26px] font-semibold leading-none">{k}</span>
-                  <span lang={lang} className="mt-1 h-3 max-w-[90px] truncate text-[10px] text-white/60">{hint || ""}</span>
+                  <span lang={lang} className="mt-1 h-3 max-w-[90px] truncate text-[10px] text-slate-600">{hint || ""}</span>
                 </button>
               );
             })}
@@ -364,18 +363,18 @@ export default function Phone() {
             <Ctl label={tb(lang, "mute")} onClick={() => setMuted(!muted)} active={muted} disabled={call !== "live"}>{muted ? <MicOff /> : <Mic />}</Ctl>
             {call === "idle" ? (
               <button onClick={placeCall} disabled={!consent} aria-label={t(lang, "call")}
-                className="grid h-[72px] w-[72px] place-items-center rounded-full bg-emerald-500 shadow-lg shadow-emerald-500/30 hover:bg-emerald-400 disabled:opacity-40"><PhoneIcon size={30} /></button>
+                className="grid h-[72px] w-[72px] place-items-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/30 hover:bg-emerald-400 disabled:opacity-40"><PhoneIcon size={30} /></button>
             ) : (
               <button onClick={hangUp} aria-label={t(lang, "endCall")}
-                className="grid h-[72px] w-[72px] place-items-center rounded-full bg-rose-600 shadow-lg shadow-rose-600/30 hover:bg-rose-500"><PhoneOff size={30} /></button>
+                className="grid h-[72px] w-[72px] place-items-center rounded-full bg-rose-600 text-white shadow-lg shadow-rose-600/30 hover:bg-rose-500"><PhoneOff size={30} /></button>
             )}
             <Ctl label={t(lang, "speaker")} onClick={() => { setSpeakerOn(!speakerOn); cancelSpeech(); busy.current = false; setPhase("listening"); }} active={!speakerOn}>{speakerOn ? <Volume2 /> : <VolumeX />}</Ctl>
           </div>
 
           <div className="mt-4 flex items-center justify-center gap-2 text-xs">
-            <button onClick={() => setPtt(false)} className={`rounded-full px-3 py-1 ${!ptt ? "bg-white text-[#0b1020]" : "bg-white/10"}`}>{tb(lang, "openMic")}</button>
-            <button onClick={() => setPtt(true)} className={`rounded-full px-3 py-1 ${ptt ? "bg-white text-[#0b1020]" : "bg-white/10"}`}>{tb(lang, "pushToTalk")}</button>
-            <button onClick={() => setShowType(!showType)} aria-label={t(lang, "typeInstead")} className="rounded-full bg-white/10 p-1.5"><Keyboard size={14} /></button>
+            <button onClick={() => setPtt(false)} className={`rounded-full px-3 py-1 ${!ptt ? "bg-slate-900 text-white" : "bg-slate-100"}`}>{tb(lang, "openMic")}</button>
+            <button onClick={() => setPtt(true)} className={`rounded-full px-3 py-1 ${ptt ? "bg-slate-900 text-white" : "bg-slate-100"}`}>{tb(lang, "pushToTalk")}</button>
+            <button onClick={() => setShowType(!showType)} aria-label={t(lang, "typeInstead")} className="rounded-full bg-slate-100 p-1.5"><Keyboard size={14} /></button>
           </div>
           {ptt && call === "live" && (
             <button onPointerDown={() => { pttHeld.current = true; setPhase("hearing"); }} onPointerUp={() => { pttHeld.current = false; finishSegment(); }}
@@ -384,65 +383,65 @@ export default function Phone() {
           )}
           {showType && call === "live" && (
             <form onSubmit={(e) => { e.preventDefault(); if (typed.trim()) { sendTyped(typed); setTyped(""); } }} className="mt-3 flex gap-2">
-              <input value={typed} onChange={(e) => setTyped(e.target.value)} lang={lang} className="min-w-0 flex-1 rounded-xl bg-white/10 px-3 py-2 outline-none" placeholder={t(lang, "typeInstead")} />
-              <button className="rounded-xl bg-white/15 px-3 text-sm">{t(lang, "send")}</button>
+              <input value={typed} onChange={(e) => setTyped(e.target.value)} lang={lang} className="min-w-0 flex-1 rounded-xl bg-slate-100 px-3 py-2 outline-none" placeholder={t(lang, "typeInstead")} />
+              <button className="rounded-xl bg-slate-200 px-3 text-sm">{t(lang, "send")}</button>
             </form>
           )}
-          {micError && <p lang={lang} className="mt-2 text-center text-xs text-rose-300">{tb(lang, "micBlocked")}</p>}
-          <p lang={lang} className="mt-3 text-center text-[10px] text-white/40">{t(lang, "disclosure")}</p>
+          {micError && <p lang={lang} className="mt-2 text-center text-xs text-rose-600">{tb(lang, "micBlocked")}</p>}
+          <p lang={lang} className="mt-3 text-center text-[10px] text-slate-500">{t(lang, "disclosure")}</p>
         </div>
 
         {!consent && (
-          <div className="rounded-3xl border border-amber-300/30 bg-amber-300/10 p-4">
-            <div className="mb-1 flex items-center gap-2 font-semibold text-amber-200"><ShieldCheck size={18} /> <span lang={lang}>{tb(lang, "consentTitle")}</span></div>
-            <p lang={lang} className="text-sm text-white/80">{t(lang, "consentBody")}</p>
-            {lang !== "en-IN" && <p className="mt-1 text-xs text-white/50">({t("en-IN", "consentBody")})</p>}
+          <div className="rounded-3xl border border-amber-300 bg-amber-50 p-4">
+            <div className="mb-1 flex items-center gap-2 font-semibold text-amber-700"><ShieldCheck size={18} /> <span lang={lang}>{tb(lang, "consentTitle")}</span></div>
+            <p lang={lang} className="text-sm text-slate-700">{t(lang, "consentBody")}</p>
+            {lang !== "en-IN" && <p className="mt-1 text-xs text-slate-500">({t("en-IN", "consentBody")})</p>}
             <button onClick={() => { setConsent(true); localStorage.setItem("bolbahi.consent", "yes"); }}
               className="mt-3 w-full rounded-2xl bg-amber-300 py-2.5 font-bold text-[#0b1020]">{tb(lang, "agree")}</button>
           </div>
         )}
         {isMember && (
-          <div className="rounded-3xl border border-white/10 bg-white/[.03] p-4">
+          <div className="rounded-3xl border border-slate-200 bg-white shadow-sm p-4">
             <h3 lang={lang} className="mb-2 text-sm font-bold">{tb(lang, "demoPins")}</h3>
             <div className="grid grid-cols-5 gap-1.5 text-xs">
-              {pins.map((p) => <div key={p.member_id} className="rounded-lg bg-white/5 px-2 py-1.5"><b>{p.name_en}</b> <span className="text-white/50">{p.pin}</span><div className="text-white/50" lang="hi">{p.name_hi}</div></div>)}
+              {pins.map((p) => <div key={p.member_id} className="rounded-lg bg-white px-2 py-1.5"><b>{p.name_en}</b> <span className="text-slate-500">{p.pin}</span><div className="text-slate-500" lang="hi">{p.name_hi}</div></div>)}
             </div>
           </div>
         )}
       </section>
 
       {/* ======================= LIVE CALL PANEL ======================= */}
-      <section className="flex min-h-[70vh] flex-col rounded-3xl border border-white/10 bg-white/[.03]">
-        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-5 py-3">
+      <section className="flex min-h-[70vh] flex-col rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-5 py-3">
           <h2 lang={lang} className="text-lg font-bold">{tb(lang, "callPanel")}</h2>
           <ol className="ml-auto flex flex-wrap gap-1 text-[10px] uppercase tracking-wide">
             {STEPS.map((s) => { const on = lastTurn?.trail?.includes(s);
-              return <li key={s} className={`rounded-full px-2 py-1 ${on ? (s === "COMMITTED" ? "bg-emerald-500/25 text-emerald-200" : "bg-amber-300/20 text-amber-100") : "bg-white/5 text-white/30"}`}>{s.replaceAll("_", " ")}</li>; })}
+              return <li key={s} className={`rounded-full px-2 py-1 ${on ? (s === "COMMITTED" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800") : "bg-white text-slate-400"}`}>{s.replaceAll("_", " ")}</li>; })}
           </ol>
         </div>
         <div ref={panelRef} className="scrollbar-thin flex-1 space-y-3 overflow-y-auto px-5 py-4" aria-live="polite">
-          {events.length === 0 && <p lang={lang} className="pt-10 text-center text-white/40">{tb(lang, "callIdle")}</p>}
+          {events.length === 0 && <p lang={lang} className="pt-10 text-center text-slate-500">{tb(lang, "callIdle")}</p>}
           {events.map((e) => <EventRow key={e.id} e={e} ui={lang} />)}
         </div>
         {pending && call === "live" && (
-          <div className="border-t border-amber-300/30 bg-amber-300/10 px-5 py-3 text-center font-semibold text-amber-100" lang={lang}>⌨ {tb(lang, "pressKeys")}</div>
+          <div className="border-t border-amber-300 bg-amber-50 px-5 py-3 text-center font-semibold text-amber-800" lang={lang}>⌨ {tb(lang, "pressKeys")}</div>
         )}
         {!isMember && (
-          <div className="border-t border-white/10">
-            <button onClick={() => setShowDemo(!showDemo)} className="flex w-full items-center gap-2 px-5 py-3 text-sm text-white/70 hover:bg-white/5">
+          <div className="border-t border-slate-200">
+            <button onClick={() => setShowDemo(!showDemo)} className="flex w-full items-center gap-2 px-5 py-3 text-sm text-slate-700 hover:bg-slate-50">
               <Play size={14} /> <span lang={lang}>{tb(lang, "demoScript")}</span> <ChevronDown size={14} className={`ml-auto transition ${showDemo ? "rotate-180" : ""}`} />
             </button>
             {showDemo && (
               <div className="scrollbar-thin max-h-72 space-y-3 overflow-y-auto px-5 pb-4">
                 {SCENES.filter((s) => s.mode === "meeting").map((sc) => (
                   <div key={sc.title}>
-                    <div className="mb-1 text-xs font-semibold text-amber-200">{sc.title}</div>
+                    <div className="mb-1 text-xs font-semibold text-amber-700">{sc.title}</div>
                     {sc.lines.map((l, i) => (
-                      <div key={i} className="mb-1 flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2">
-                        <div className="min-w-0 flex-1"><div lang={l.locale}>{l.text}</div><div className="text-[11px] text-white/40">{ENGLISH[l.locale]} · {l.note}</div></div>
+                      <div key={i} className="mb-1 flex items-center gap-2 rounded-xl bg-white px-3 py-2">
+                        <div className="min-w-0 flex-1"><div lang={l.locale}>{l.text}</div><div className="text-[11px] text-slate-500">{ENGLISH[l.locale]} · {l.note}</div></div>
                         <button disabled={call !== "live" || l.locale !== (session.language || lang)} onClick={() => speakForMe(l.text, l.locale)}
-                          title={l.locale !== (session.language || lang) ? `switch language to ${ENGLISH[l.locale]}` : t(lang, "speakForMe")}
-                          className="rounded-full bg-white/10 p-2 hover:bg-white/20 disabled:opacity-25"><Play size={13} /></button>
+                          title={l.locale !== (session.language || lang) ? `choose ${ENGLISH[l.locale]} before dialling` : t(lang, "speakForMe")}
+                          className="rounded-full bg-slate-100 p-2 hover:bg-slate-200 disabled:opacity-25"><Play size={13} /></button>
                       </div>
                     ))}
                   </div>
@@ -459,24 +458,24 @@ export default function Phone() {
 function Ctl({ children, label, onClick, active, disabled }: { children: React.ReactNode; label: string; onClick: () => void; active?: boolean; disabled?: boolean }) {
   return (
     <button onClick={onClick} disabled={disabled} aria-label={label} aria-pressed={active} title={label}
-      className={`grid h-14 w-14 place-items-center rounded-full disabled:opacity-30 ${active ? "bg-white text-[#0b1020]" : "bg-white/10 hover:bg-white/20"}`}>{children}</button>
+      className={`grid h-14 w-14 place-items-center rounded-full disabled:opacity-30 ${active ? "bg-slate-900 text-white" : "bg-slate-100 hover:bg-slate-200"}`}>{children}</button>
   );
 }
 
 function EventRow({ e, ui }: { e: Ev; ui: Locale }) {
-  if (e.kind === "system") return <div className="text-center text-xs text-white/40">{e.text}</div>;
-  if (e.kind === "key") return <div className="ml-auto w-fit rounded-full bg-violet-400/20 px-3 py-1 text-sm text-violet-100">⌨ {tb(ui, "keypadPress")}: <b>{e.text}</b></div>;
+  if (e.kind === "system") return <div className="text-center text-xs text-slate-500">{e.text}</div>;
+  if (e.kind === "key") return <div className="ml-auto w-fit rounded-full bg-violet-100 px-3 py-1 text-sm text-violet-800">⌨ {tb(ui, "keypadPress")}: <b>{e.text}</b></div>;
   if (e.kind === "user") {
     return (
-      <div className="ml-auto max-w-[88%] rounded-2xl rounded-br-sm bg-sky-500/20 px-4 py-2.5">
-        <div className="text-[10px] uppercase tracking-wide text-sky-200/60">{tb(ui, "you")} · {tb(ui, "heard")}</div>
-        <div lang={e.locale} className="text-[15px] text-sky-50">{e.text}</div>
-        {e.en && <div className="text-sm text-sky-100/70">({e.en})</div>}
-        <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-sky-200/70">
+      <div className="ml-auto max-w-[88%] rounded-2xl rounded-br-sm bg-sky-50 px-4 py-2.5">
+        <div className="text-[10px] uppercase tracking-wide text-sky-700">{tb(ui, "you")} · {tb(ui, "heard")}</div>
+        <div lang={e.locale} className="text-[15px] text-sky-950">{e.text}</div>
+        {e.en && <div className="text-sm text-sky-800">({e.en})</div>}
+        <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-sky-700">
           {e.locale && <span>{NATIVE[e.locale as Locale] || e.locale} ({ENGLISH[e.locale as Locale] || e.locale})</span>}
           {e.confidence != null && <span>{tb(ui, "confidence")}: <b>{Math.round(e.confidence * 100)}%</b></span>}
         </div>
-        {e.understood && <div className="mt-1 rounded-lg bg-black/20 px-2 py-1 text-xs text-emerald-200">✓ {tb(ui, "understood")}: {e.understood}</div>}
+        {e.understood && <div className="mt-1 rounded-lg bg-emerald-50 px-2 py-1 text-xs text-emerald-700">✓ {tb(ui, "understood")}: {e.understood}</div>}
       </div>
     );
   }
@@ -484,14 +483,14 @@ function EventRow({ e, ui }: { e: Ev; ui: Locale }) {
   return (
     <div className="max-w-[92%] space-y-2">
       {e.text && (
-        <div className="rounded-2xl rounded-bl-sm bg-white/10 px-4 py-2.5">
-          <div className="text-[10px] uppercase tracking-wide text-white/40">BolBahi · {NATIVE[turn.language]} ({ENGLISH[turn.language]})</div>
+        <div className="rounded-2xl rounded-bl-sm bg-slate-100 px-4 py-2.5">
+          <div className="text-[10px] uppercase tracking-wide text-slate-500">BolBahi · {NATIVE[turn.language]} ({ENGLISH[turn.language]})</div>
           <div lang={turn.language} className="text-[15px]">{e.text}</div>
-          {e.en && <div className="text-sm text-white/55">({e.en})</div>}
-          <div className="mt-1 flex flex-wrap gap-2 text-[10px] text-white/35">
+          {e.en && <div className="text-sm text-slate-600">({e.en})</div>}
+          <div className="mt-1 flex flex-wrap gap-2 text-[10px] text-slate-400">
             {turn.audio?.available ? <span>🔊 {turn.audio.provider === "amazon-polly" ? `Polly · ${turn.audio.voice}` : `Indic TTS · ${turn.audio.voice?.split("/")[1]}`}</span>
-              : turn.audio ? <span className="text-rose-300">🔇 {tb(ui, "ttsUnavailable")}</span> : null}
-            {turn.intent?.intent && <span className="rounded bg-white/10 px-1">{turn.intent.intent}</span>}
+              : turn.audio ? <span className="text-rose-600">🔇 {tb(ui, "ttsUnavailable")}</span> : null}
+            {turn.intent?.intent && <span className="rounded bg-slate-100 px-1">{turn.intent.intent}</span>}
           </div>
         </div>
       )}
@@ -503,40 +502,39 @@ function EventRow({ e, ui }: { e: Ev; ui: Locale }) {
 function CardView({ c, ui }: { c: Card; ui: Locale }) {
   const box = "rounded-2xl border px-4 py-2.5 text-sm";
   if (c.type === "confirmation") return (
-    <div className={`${box} border-amber-300/40 bg-amber-300/10`}>
-      <div className="mb-1 text-xs font-semibold uppercase text-amber-200">{tb(ui, "awaitingConfirmation")} · {c.kind}</div>
+    <div className={`${box} border-amber-300 bg-amber-50`}>
+      <div className="mb-1 text-xs font-semibold uppercase text-amber-700">{tb(ui, "awaitingConfirmation")} · {c.kind}</div>
       {c.entries?.map((x: any) => <div key={x.member_id} className="flex justify-between"><span>{x.name}</span><b>{x.display}</b></div>)}
-      {c.entries?.length > 1 && <div className="flex justify-between border-t border-white/10 pt-1 font-bold"><span>{tb(ui, "total")}</span><span>{fmtINR(c.total_paise)}</span></div>}
+      {c.entries?.length > 1 && <div className="flex justify-between border-t border-slate-200 pt-1 font-bold"><span>{tb(ui, "total")}</span><span>{fmtINR(c.total_paise)}</span></div>}
       {c.breakdown && <div className="grid grid-cols-2"><span>{c.name}</span><b className="text-right">{fmtINR(c.breakdown.amount_paise)}</b>
         <span>{tb(ui, "interest")}</span><span className="text-right">{fmtINR(c.breakdown.interest_paise)}</span>
         <span>{tb(ui, "principal")}</span><span className="text-right">{fmtINR(c.breakdown.principal_paise)}</span>
         <span>{tb(ui, "remaining")}</span><span className="text-right">{fmtINR(c.breakdown.outstanding_after)}</span></div>}
       {c.kind === "LOAN_REQUEST" && <div>{c.name} · {fmtINR(c.amount_paise)} · {c.months}m · EMI ≈ {fmtINR(c.emi_paise)}</div>}
       {c.kind === "ATTENDANCE" && <div><b>{c.present_count}/{c.total}</b> ✓ · {tb(ui, "absentLabel")}: {c.absent_names?.length ? c.absent_names.join(", ") : "—"}</div>}
-      <div className="mt-2 flex gap-2 text-xs"><span className="rounded-full bg-emerald-500/30 px-2 py-0.5">1 = {tb(ui, "yes")}</span><span className="rounded-full bg-rose-500/30 px-2 py-0.5">0 = {tb(ui, "no")}</span></div>
+      <div className="mt-2 flex gap-2 text-xs"><span className="rounded-full bg-emerald-100 px-2 py-0.5">1 = {tb(ui, "yes")}</span><span className="rounded-full bg-rose-100 px-2 py-0.5">0 = {tb(ui, "no")}</span></div>
     </div>
   );
   if (c.type === "committed") return (
-    <div className={`${box} border-emerald-400/40 bg-emerald-400/10`}>
-      <div className="text-xs font-semibold uppercase text-emerald-200">✓ {tb(ui, "recorded")} · DynamoDB</div>
-      {c.txns?.map((x: any) => <div key={x.txn_id} className="flex justify-between gap-2 font-mono text-[11px] text-white/70"><span>{x.type} {x.member_id}</span><span>{fmtINR(x.amount_paise)}</span><span title={x.audit_hash}>#{x.audit_hash?.slice(0, 10)}</span></div>)}
+    <div className={`${box} border-emerald-300 bg-emerald-50`}>
+      <div className="text-xs font-semibold uppercase text-emerald-700">✓ {tb(ui, "recorded")} · DynamoDB</div>
+      {c.txns?.map((x: any) => <div key={x.txn_id} className="flex justify-between gap-2 font-mono text-[11px] text-slate-700"><span>{x.type} {x.member_id}</span><span>{fmtINR(x.amount_paise)}</span><span title={x.audit_hash}>#{x.audit_hash?.slice(0, 10)}</span></div>)}
     </div>
   );
   if (c.type === "reconciliation") return (
-    <div className={`${box} ${c.status === "MATCHED" ? "border-emerald-400/40 bg-emerald-400/10" : "border-rose-400/40 bg-rose-400/10"}`}>
+    <div className={`${box} ${c.status === "MATCHED" ? "border-emerald-300 bg-emerald-50" : "border-rose-300 bg-rose-50"}`}>
       <div className="text-xs font-semibold uppercase">{tb(ui, "reconciliation")} · {c.status}</div>
       <div className="grid grid-cols-2"><span>{tb(ui, "expected")}</span><span className="text-right">{fmtINR(c.expected_cash_paise)}</span>
         <span>{tb(ui, "counted")}</span><span className="text-right">{fmtINR(c.actual_paise)}</span>
         <span>{tb(ui, "difference")}</span><b className="text-right">{fmtINR(c.diff_paise)}</b></div>
     </div>
   );
-  if (c.type === "balance") return <div className={`${box} border-sky-300/40 bg-sky-300/10`}><b>{c.name}</b><div className="flex justify-between"><span>{tb(ui, "savings")}</span><b>{fmtINR(c.savings_paise)}</b></div><div className="flex justify-between"><span>{tb(ui, "loans")}</span><b>{fmtINR(c.loan_outstanding_paise)}</b></div></div>;
-  if (c.type === "loan_detail") return <div className={`${box} border-violet-300/40 bg-violet-300/10`}><div className="flex justify-between"><span>{tb(ui, "loans")}</span><b>{fmtINR(c.loan_outstanding_paise)}</b></div><div className="flex justify-between"><span>{tb(ui, "interest")}</span><span>{c.monthly_rate_bps / 100}% / month</span></div><div className="flex justify-between"><span>EMI</span><span>≈ {fmtINR(c.emi_paise)}</span></div>{c.last_repayment_paise != null && <div className="flex justify-between"><span>last repayment</span><span>{fmtINR(c.last_repayment_paise)}</span></div>}</div>;
-  if (c.type === "recent") return <div className={`${box} border-white/15 bg-white/5`}>{c.items.map((x: any, i: number) => <div key={i} className="flex justify-between"><span className="font-mono text-xs">{x.type}</span><span>{fmtINR(x.amount_paise)}</span><span className="text-xs text-white/40">{new Date(x.at).toLocaleDateString(ui)}</span></div>)}</div>;
-  if (c.type === "sealed") return <div className={`${box} border-emerald-400/40 bg-emerald-400/10`}>🔒 {tb(ui, "receipt")} <b className="font-mono">{c.receipt}</b></div>;
-  if (c.type === "loan") return <div className={`${box} border-violet-300/40 bg-violet-300/10`}>{c.status} · {c.member_id} · {fmtINR(c.principal_paise)} · EMI {fmtINR(c.emi_paise)}</div>;
-  if (c.type === "meeting") return <div className={`${box} border-white/15 bg-white/5`}>{tb(ui, "meeting")} {c.meeting_id} · {c.attendance === "PENDING" ? tb(ui, "attendancePending") : `${c.present?.length} ✓ · ${c.absent?.length} ✗`}</div>;
-  if (c.type === "language") return <div className="text-center text-xs text-amber-200">🌐 {br(NATIVE[c.from as Locale], ENGLISH[c.from as Locale])} → {br(NATIVE[c.to as Locale], ENGLISH[c.to as Locale])}</div>;
+  if (c.type === "balance") return <div className={`${box} border-sky-200 bg-sky-50`}><b>{c.name}</b><div className="flex justify-between"><span>{tb(ui, "savings")}</span><b>{fmtINR(c.savings_paise)}</b></div><div className="flex justify-between"><span>{tb(ui, "loans")}</span><b>{fmtINR(c.loan_outstanding_paise)}</b></div></div>;
+  if (c.type === "loan_detail") return <div className={`${box} border-violet-300 bg-violet-50`}><div className="flex justify-between"><span>{tb(ui, "loans")}</span><b>{fmtINR(c.loan_outstanding_paise)}</b></div><div className="flex justify-between"><span>{tb(ui, "interest")}</span><span>{c.monthly_rate_bps / 100}% / month</span></div><div className="flex justify-between"><span>EMI</span><span>≈ {fmtINR(c.emi_paise)}</span></div>{c.last_repayment_paise != null && <div className="flex justify-between"><span>last repayment</span><span>{fmtINR(c.last_repayment_paise)}</span></div>}</div>;
+  if (c.type === "recent") return <div className={`${box} border-slate-300 bg-white`}>{c.items.map((x: any, i: number) => <div key={i} className="flex justify-between"><span className="font-mono text-xs">{x.type}</span><span>{fmtINR(x.amount_paise)}</span><span className="text-xs text-slate-500">{new Date(x.at).toLocaleDateString(ui)}</span></div>)}</div>;
+  if (c.type === "sealed") return <div className={`${box} border-emerald-300 bg-emerald-50`}>🔒 {tb(ui, "receipt")} <b className="font-mono">{c.receipt}</b></div>;
+  if (c.type === "loan") return <div className={`${box} border-violet-300 bg-violet-50`}>{c.status} · {c.member_id} · {fmtINR(c.principal_paise)} · EMI {fmtINR(c.emi_paise)}</div>;
+  if (c.type === "meeting") return <div className={`${box} border-slate-300 bg-white`}>{tb(ui, "meeting")} {c.meeting_id} · {c.attendance === "PENDING" ? tb(ui, "attendancePending") : `${c.present?.length} ✓ · ${c.absent?.length} ✗`}</div>;
   if (c.type === "pin_progress") return <div className="text-center tracking-[0.5em]">{"●".repeat(c.digits)}{"○".repeat(4 - c.digits)}</div>;
   return null;
 }

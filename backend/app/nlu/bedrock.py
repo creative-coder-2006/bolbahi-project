@@ -32,13 +32,12 @@ _TOOL = {
                 "intent": {"type": "string", "enum": ["START_MEETING", "CLOSE_MEETING", "RECORD_SAVING",
                                                        "RECORD_REPAYMENT", "LOAN_REQUEST", "CASH_COUNT", "BALANCE",
                                                        "SUMMARY", "ATTENDANCE", "YES", "NO", "CORRECTION",
-                                                       "SWITCH_LANGUAGE", "HELP", "UNKNOWN"]},
+                                                       "HELP", "UNKNOWN"]},
                 "entries": {"type": "array", "items": {"type": "object", "properties": {
                     "member_id": {"type": "string"}, "amount_rupees": {"type": "integer"}}}},
                 "member_id": {"type": "string"},
                 "amount_rupees": {"type": "integer"},
                 "months": {"type": "integer"},
-                "target_language": {"type": "string"},
                 "requires_clarification": {"type": "boolean"},
             },
             "required": ["intent", "requires_clarification"],
@@ -112,6 +111,4 @@ def extract(text: str, locale: str, roster: list[dict], allowed_amounts_paise: l
     clean["entries"] = entries
     if out.get("months"):
         clean["months"] = int(out["months"])
-    if out.get("target_language"):
-        clean["target_language"] = out["target_language"]
     return clean

@@ -71,7 +71,7 @@ md = f"""# Language capability matrix
 Generated {out['_meta']['at']} by `scripts/capability_report.py` from real test runs. Nothing here is hand-edited.
 
 * **Unit tests**: the 10 mandatory tests per language (greeting, meeting start, attendance, savings, repayment,
-  amount correction, member balance, currency read-back, language switch with workflow preserved, invalid input).
+  amount correction, member balance, currency read-back, fixed call language (a 'speak in X' request changes nothing), invalid input).
 * **Spoken E2E**: {out['_meta']['note']} Source: `{out['_meta']['spoken_source']}`.
 * **Status**: *fully tested* requires 10/10 unit tests **and** a spoken end-to-end pass.
 

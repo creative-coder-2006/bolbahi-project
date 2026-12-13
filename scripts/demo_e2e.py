@@ -53,8 +53,11 @@ t = say(sid, h, "रेखा ने सौ रुपये बचत जमा 
 check(t.get("state") == "AWAITING_CONFIRMATION", "Hindi saving read back, awaiting confirmation")
 check(say(sid, h, "हाँ, सही है", "hi-IN").get("state") == "AWAITING_CONFIRMATION", "spoken yes does not commit")
 check(key(sid, h, "1").get("state") == "COMMITTED", "keypad 1 commits the Hindi saving")
-t = c.post(f"/api/sessions/{sid}/language", json={"locale": "kn-IN"}, headers=h).json()   # dropdown switch
-check(t.get("language") == "kn-IN", "switched to Kannada; meeting still open")
+# The call language is fixed once dialled: no mid-call switching endpoint exists.
+gone = c.post(f"/api/sessions/{sid}/language", json={"locale": "kn-IN"}, headers=h).status_code
+check(gone in (404, 405), f"no mid-call language switch (HTTP {gone})")
+# A second bookkeeper call, in Kannada (chosen before dialling), continues the same open meeting.
+sid, h = call("demo", "kn-IN")
 say(sid, h, "ಮೀನಾ ಇನ್ನೂರು ರೂಪಾಯಿ ಉಳಿತಾಯ ಜಮಾ ಮಾಡಿದರು", "kn-IN")
 check(key(sid, h, "1").get("state") == "COMMITTED", "keypad 1 commits the Kannada saving")
 t = say(sid, h, "ಸುನೀತಾ ಸಾವಿರ ರೂಪಾಯಿ ಕಂತು ಕಟ್ಟಿದ್ದಾರೆ", "kn-IN")
@@ -68,12 +71,10 @@ check(rc.get("status") == "RECOUNT_REQUESTED" and rc.get("diff_paise") == -13000
 t = say(sid, h, "ಹದಿನಾರು ಸಾವಿರದ ಮುನ್ನೂರು ರೂಪಾಯಿ", "kn-IN")
 check((t.get("cards") or [{}])[0].get("status") == "MATCHED", "recount matched ₹16,300")
 
-msid, mh = call("member", "hi-IN")
+msid, mh = call("member", "te-IN")
 for k in "1001":
     r = c.post(f"/api/sessions/{msid}/keypad", json={"key": k}, headers=mh).json()
-check(r.get("state") == "AUTHENTICATED", "Rekha authenticated with PIN")
-t = c.post(f"/api/sessions/{msid}/language", json={"locale": "te-IN"}, headers=mh).json()
-check(t.get("language") == "te-IN", "member switched to Telugu")
+check(r.get("state") == "AUTHENTICATED", "Rekha authenticated with PIN (Telugu call)")
 t = say(msid, mh, "నా పొదుపు ఎంత ఉంది", "te-IN")
 card = (t.get("cards") or [{}])[0]
 check(card.get("type") == "balance" and card.get("savings_paise") == 250000 and t.get("language") == "te-IN",

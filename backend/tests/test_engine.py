@@ -106,12 +106,13 @@ def test_member_privacy(conv):
     assert not r.cards or r.cards[0].get("member_id") != "m02"
 
 
-def test_language_switch_does_not_change_identity(conv):
+def test_call_language_is_fixed_for_the_whole_call(conv):
+    """The language is chosen before dialling; asking to switch mid-call changes nothing."""
     st, _ = conv.create("member", "hi-IN")
     for k in "1001":
         conv.handle_keypad(st["session_id"], k)
     r = conv.handle_text(st["session_id"], "తెలుగులో మాట్లాడండి")
-    assert r.language == "te-IN" and r.session["member_id"] == "m01"
+    assert r.language == "hi-IN" and r.session["member_id"] == "m01" and r.intent["intent"] != "SWITCH_LANGUAGE"
 
 
 def test_wrong_pin(conv):

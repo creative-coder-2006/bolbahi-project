@@ -314,11 +314,6 @@ class Conversation:
         except EngineError as e:
             return self._engine_error(st, led, e, None, trail)
 
-    def set_language(self, sid: str, locale: str, via: str = "selector", token: str | None = None) -> TurnResult:
-        st = self.load(sid, token)
-        led = Ledger(self.s, st["group_id"])
-        return self._switch_language(st, led, locale, via, ["LANGUAGE_SWITCH"], None)
-
     # ------------------------------------------------------------ helpers
     def _llm_assist(self, intent: Intent, led: Ledger) -> Intent | None:
         """Bedrock if the account has it; else the self-hosted open model (English via Amazon Translate)."""
@@ -338,26 +333,13 @@ class Conversation:
         it = Intent(out["intent"], intent.source_language, intent.transcript_original, intent.transcript_normalised,
                     entries=out.get("entries", []), member_id=out.get("member_id"),
                     amount_paise=out.get("amount_paise"), months=out.get("months"),
-                    target_language=out.get("target_language"), confidence=0.7,
+                    confidence=0.7,
                     requires_clarification=out.get("requires_clarification", False),
                     absent=out.get("absent", []), clarification=out.get("clarification"), numbers=intent.numbers,
                     provider=provider)
         if it.intent == "RECORD_SAVING" and not it.entries and it.member_id and it.amount_paise:
             it.entries = [{"member_id": it.member_id, "amount_paise": it.amount_paise}]
         return it
-
-    def _switch_language(self, st, led, locale, via, trail, intent):
-        if locale not in registry.LOCALES:
-            return self._result(st, [Reply("language_unclear")], trail, [], intent)
-        prev = st["language"]
-        st["language"] = locale
-        st["language_history"] = (st.get("language_history") or []) + [{"from": prev, "to": locale, "at": now_iso(), "via": via}]
-        replies = [Reply("lang_switched")]
-        cards = [{"type": "language", "from": prev, "to": locale}]
-        # The workflow survives the switch: re-read any pending confirmation in the new language.
-        if st.get("pending"):
-            replies += self._readback_replies(st, led)
-        return self._result(st, replies, trail + ["LANGUAGE_SWITCHED"], cards, intent)
 
     def _engine_error(self, st, led, e: EngineError, intent, trail):
         st["state"] = "REJECTED" if e.code in ("loan_denied", "no_loan") else "RECOVERABLE_ERROR"
@@ -397,8 +379,6 @@ class Conversation:
     # ------------------------------------------------------------ dispatch
     def _dispatch(self, st, led: Ledger, it: Intent, ctx: Ctx, trail: list) -> TurnResult:
         lang = st["language"]
-        if it.intent == "SWITCH_LANGUAGE":
-            return self._switch_language(st, led, it.target_language, "voice", trail, it)
         if it.intent == "GOODBYE":
             st["state"], st["ended_at"] = "ENDED", now_iso()
             return self._result(st, [Reply("goodbye")], trail + ["ENDED"], [], it)
@@ -413,7 +393,7 @@ class Conversation:
                 return self._result(st, [Reply("greet_member")], trail + ["CONNECTED"], [], it)
             # A member's call is read-only: every question about savings, loans or entries is about HER OWN
             # account. Nothing is ever recorded here. Only naming another member is refused.
-            if it.member_id and it.member_id != st["member_id"] and it.intent not in ("SWITCH_LANGUAGE",):
+            if it.member_id and it.member_id != st["member_id"]:
                 st["state"] = "REJECTED"
                 return self._result(st, [Reply("not_allowed"), Reply("member_help", KEYS)], trail + ["REJECTED"], [], it)
             m = it.matched
@@ -893,8 +873,6 @@ def gloss(it: Intent | None, led: Ledger) -> str | None:
         return f"Loan request · {nm(it.member_id) if it.member_id else '?'} · {format_inr(it.amount_paise) if it.amount_paise else '?'} · {it.months} months · {it.purpose}"
     if i in ("CASH_COUNT", "BARE_AMOUNT"):
         return f"Amount / cash count · {format_inr(it.amount_paise)}" if it.amount_paise else "Cash count"
-    if i == "SWITCH_LANGUAGE":
-        return f"Switch language → {registry.get(it.target_language).english_name if it.target_language else '?'}"
     if i == "ATTENDANCE":
         return "Attendance · absent: " + (", ".join(nm(x) for x in it.absent) or "none (everyone present)")
     if i == "START_MEETING":

@@ -110,14 +110,14 @@ def test_08_currency_readback(conv, loc):
 
 
 @pytest.mark.parametrize("loc", LOCALES)
-def test_09_language_switch_preserves_workflow(conv, ledger, loc):
+def test_09_language_stays_fixed_and_workflow_survives(conv, ledger, loc):
+    """No mid-call switching: a 'speak in X' phrase neither changes the language nor drops the pending entry."""
     sid = meeting_session(conv, loc)
     say(conv, sid, CASES[loc]["saving"], loc)
-    text, target = CASES[loc]["switch"]
+    text, _ = CASES[loc]["switch"]
     r = say(conv, sid, text, loc)
-    assert r.intent["intent"] == "SWITCH_LANGUAGE", r.intent
-    assert r.language == target
-    assert r.session["pending"] == "SAVING"            # transaction state survived the switch
+    assert r.language == loc and r.intent["intent"] != "SWITCH_LANGUAGE"
+    assert r.session["pending"] == "SAVING"            # the saving is still waiting for keypad 1
     r = conv.handle_keypad(sid, "1")
     assert r.state == "COMMITTED"
     assert [t["amount_paise"] for t in ledger.txns() if t["type"] == "SAVING"] == [10000]

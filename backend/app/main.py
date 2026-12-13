@@ -57,7 +57,7 @@ def _warm_prompts():
         keys = ["committed", "next_entry", "attendance_next", "member_next", "member_help", "help_meeting",
                 "help_no_meeting", "ask_repeat_short", "ask_attendance", "cash_ok_next", "meeting_started",
                 "not_recorded", "press_keypad", "confirm_keys", "cash_ask", "ask_repeat", "ask_amount",
-                "ask_member", "member_menu", "pin_bad", "no_meeting", "meeting_exists", "goodbye", "lang_switched"]
+                "ask_member", "member_menu", "pin_bad", "no_meeting", "meeting_exists", "goodbye"]
         for _ in range(30):                       # wait for the TTS sidecar to finish loading
             if tts.synthesize("नमस्ते", "hi-IN").available and tts.synthesize("ನಮಸ್ಕಾರ", "kn-IN").available:
                 break
@@ -222,17 +222,6 @@ class Key(BaseModel):
 async def keypad(sid: str, body: Key, audio: str = "full", authorization: str | None = Header(None)):
     token = _auth(sid, authorization)
     r = await asyncio.to_thread(conv.handle_keypad, sid, body.key[:1], token)
-    return await asyncio.to_thread(_turn_json, r, audio != "none")
-
-
-class Lang(BaseModel):
-    locale: str
-
-
-@app.post("/api/sessions/{sid}/language")
-async def set_language(sid: str, body: Lang, audio: str = "full", authorization: str | None = Header(None)):
-    token = _auth(sid, authorization)
-    r = await asyncio.to_thread(conv.set_language, sid, body.locale, "selector", token)
     return await asyncio.to_thread(_turn_json, r, audio != "none")
 
 
@@ -427,8 +416,6 @@ async def call(ws: WebSocket):
                 await run_turn(conv.handle_text, sid, data["text"], {"locale": data.get("locale")}, token)
             elif kind == "keypad":
                 await run_turn(conv.handle_keypad, sid, str(data["key"])[:1], token)
-            elif kind == "language":
-                await run_turn(conv.set_language, sid, data["locale"], "selector", token)
             elif kind == "ping":
                 await send({"type": "pong"})
     except WebSocketDisconnect:
