@@ -443,6 +443,7 @@
     "attendance_next": "Now tell me the savings, for example: Rekha deposited one hundred rupees.",
     "help_meeting": "You can say: Rekha deposited one hundred rupees, Sunita repaid one thousand, cash count, summary, or close the meeting.",
     "help_no_meeting": "To begin, say: start the meeting.",
-    "cash_ok_next": "You can hear the summary or close the meeting now."
+    "cash_ok_next": "You can hear the summary or close the meeting now.",
+    "greet_bookkeeper": "Namaste! Welcome to BolBahi. Bookkeeper, please enter your five-digit PIN on the keypad."
   }
 }

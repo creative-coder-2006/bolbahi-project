@@ -109,7 +109,7 @@ def _build(raw: dict) -> LanguagePack:
 
 
 _REQUIRED_MESSAGES = [
-    "greet_meeting", "greet_member", "pin_bad", "pin_ok", "meeting_started", "meeting_exists", "no_meeting",
+    "greet_meeting", "greet_member", "greet_bookkeeper", "pin_bad", "pin_ok", "meeting_started", "meeting_exists", "no_meeting",
     "attendance", "rb_saving", "rb_bulk", "rb_repay", "rb_loan", "loan_vote", "loan_approved", "loan_rejected",
     "loan_denied", "reason_liquidity", "reason_limit", "reason_existing", "committed", "cancelled", "ask_repeat",
     "ask_amount", "ask_member", "ambiguous_member", "no_loan", "cash_ask", "cash_ok", "cash_mismatch",

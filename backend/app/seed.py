@@ -24,6 +24,15 @@ MEMBERS = [
 OPENING_CASH = 15000
 
 
+BOOKKEEPER_ID = "sec_durga"
+BOOKKEEPER_PIN = "12345"          # fictional demo PIN; a bookkeeper call reaches the group only after it
+
+
+def bookkeeper_pin_hash(group: dict) -> str:
+    """Stored hash, or the demo default for groups seeded before bookkeeper PINs existed."""
+    return (group.get("secretary") or {}).get("pin_hash") or pin_hash(BOOKKEEPER_ID, BOOKKEEPER_PIN)
+
+
 def pin_hash(member_id: str, pin: str) -> str:
     return hashlib.sha256(f"{PIN_PEPPER}:{member_id}:{pin}".encode()).hexdigest()
 
@@ -51,7 +60,7 @@ def seed(store: Store, force: bool = False, group_id: str = GROUP_ID) -> bool:
         "PK": led.pk, "SK": "META", "group_id": group_id, "name": "Durga Mahila Samooh, Sitapur",
         "names": group_names, "village": "Sitapur", "default_language": "hi-IN",
         "enabled_languages": ["hi-IN", "kn-IN", "en-IN", "te-IN", "ta-IN"],
-        "secretary": {"user_id": "sec_durga", "name": "Rekha (Secretary)"},
+        "secretary": {"user_id": BOOKKEEPER_ID, "name": "Rekha (Secretary)", "pin_hash": pin_hash(BOOKKEEPER_ID, BOOKKEEPER_PIN)},
         "financial_configuration": {"monthly_saving_paise": 10000, "monthly_interest_bps": 200,
                                     "max_loan_multiple_of_savings": 3, "cash_reserve_bps": 1000},
         "data_retention_days": 2555, "voice_retention": "transcripts only; audio not stored",

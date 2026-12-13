@@ -42,6 +42,7 @@ export default function Phone() {
   const noise = useRef(0.015);
   const speakGen = useRef(0);
   const [pins, setPins] = useState<any[]>([]);
+  const [bkPin, setBkPin] = useState("");
 
   const sess = useRef<{ session_id: string; token: string } | null>(null);
   const micRef = useRef<MicCapture | null>(null);
@@ -57,7 +58,7 @@ export default function Phone() {
 
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
   useEffect(() => { panelRef.current?.scrollTo({ top: panelRef.current.scrollHeight, behavior: "smooth" }); }, [events]);
-  useEffect(() => { api("/api/demo/members").then((d) => setPins(d.members)).catch(() => {}); }, []);
+  useEffect(() => { api("/api/demo/members").then((d) => { setPins(d.members); setBkPin(d.bookkeeper_pin || ""); }).catch(() => {}); }, []);
 
   const push = (e: Omit<Ev, "id">) => { const id = ++eid; setEvents((x) => [...x, { ...e, id }]); return id; };
   // Bracketed English for what the caller said arrives after the reply (never delays the call).
@@ -281,9 +282,9 @@ export default function Phone() {
   const elapsed = startedAt && call === "live" ? Math.floor((now - startedAt) / 1000) : 0;
   const pending = !!session.pending;
   const isMember = role === "member";
-  const sub: Record<string, string> = call !== "live" ? {} :
+  const sub: Record<string, string> = call !== "live" || session.awaiting === "pin" ? {} :   // no hints while keying a PIN
     pending ? { "1": t(lang, "yes"), "0": t(lang, "no") } :
-    isMember ? (session.awaiting === "pin" ? {} : { "2": t(lang, "savings"), "3": t(lang, "myLoan"), "4": t(lang, "recent") }) :
+    isMember ? { "2": t(lang, "savings"), "3": t(lang, "myLoan"), "4": t(lang, "recent") } :
     { "1": t(lang, "k1"), "4": t(lang, "k4"), "5": t(lang, "k5"), "0": t(lang, "k0") };
   const phaseLabel = muted ? tb(lang, "muted") : phase === "speaking" ? tb(lang, "speaking") : phase === "processing" ? tb(lang, "thinking")
     : phase === "hearing" ? tb(lang, "listening") : phase === "listening" ? (ptt ? tb(lang, "pushToTalk") : tb(lang, "listening")) : "";
@@ -398,6 +399,12 @@ export default function Phone() {
             {lang !== "en-IN" && <p className="mt-1 text-xs text-slate-500">({t("en-IN", "consentBody")})</p>}
             <button onClick={() => { setConsent(true); localStorage.setItem("bolbahi.consent", "yes"); }}
               className="mt-3 w-full rounded-2xl bg-amber-300 py-2.5 font-bold text-[#0b1020]">{tb(lang, "agree")}</button>
+          </div>
+        )}
+        {!isMember && bkPin && (
+          <div className="rounded-3xl border border-slate-200 bg-white shadow-sm p-4">
+            <h3 lang={lang} className="mb-2 text-sm font-bold">{tb(lang, "demoPins")}</h3>
+            <div className="text-sm"><b lang={lang}>{tb(lang, "roleBookkeeper")}</b> <span className="ml-2 font-mono tracking-widest text-slate-700">{bkPin}</span></div>
           </div>
         )}
         {isMember && (
@@ -535,7 +542,7 @@ function CardView({ c, ui }: { c: Card; ui: Locale }) {
   if (c.type === "sealed") return <div className={`${box} border-emerald-300 bg-emerald-50`}>🔒 {tb(ui, "receipt")} <b className="font-mono">{c.receipt}</b></div>;
   if (c.type === "loan") return <div className={`${box} border-violet-300 bg-violet-50`}>{c.status} · {c.member_id} · {fmtINR(c.principal_paise)} · EMI {fmtINR(c.emi_paise)}</div>;
   if (c.type === "meeting") return <div className={`${box} border-slate-300 bg-white`}>{tb(ui, "meeting")} {c.meeting_id} · {c.attendance === "PENDING" ? tb(ui, "attendancePending") : `${c.present?.length} ✓ · ${c.absent?.length} ✗`}</div>;
-  if (c.type === "pin_progress") return <div className="text-center tracking-[0.5em]">{"●".repeat(c.digits)}{"○".repeat(4 - c.digits)}</div>;
+  if (c.type === "pin_progress") return <div className="text-center tracking-[0.5em]">{"●".repeat(c.digits)}{"○".repeat((c.total || 4) - c.digits)}</div>;
   return null;
 }
 

@@ -31,9 +31,24 @@ def ledger(store):
     return Ledger(store, GROUP_ID)
 
 
+def unlock(conv, sid, pin="12345"):
+    """Bookkeeper calls start locked: key the 5-digit PIN."""
+    r = None
+    for k in pin:
+        r = conv.handle_keypad(sid, k)
+    return r
+
+
+def bookkeeper(conv, lang="hi-IN", **kw):
+    st, _ = conv.create("meeting", lang, **kw)
+    unlock(conv, st["session_id"])
+    return st
+
+
 def meeting_session(conv, lang="hi-IN", start=True):
     st, _ = conv.create("meeting", lang)
     sid = st["session_id"]
+    unlock(conv, sid)
     if start:
         r = conv.handle_keypad(sid, "1")  # keypad 1 = start meeting (language independent)
         assert r.state == "COMMITTED"

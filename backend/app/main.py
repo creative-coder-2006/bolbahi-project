@@ -24,7 +24,7 @@ from .engine.ledger import Ledger
 from .lang import registry
 from .lang.numbers import format_inr
 from .nlu import bedrock, local_llm
-from .seed import GROUP_ID, MEMBERS, reset, seed
+from .seed import BOOKKEEPER_PIN, GROUP_ID, MEMBERS, reset, seed
 from .voice import asr, translate, tts
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -57,7 +57,7 @@ def _warm_prompts():
         keys = ["committed", "next_entry", "attendance_next", "member_next", "member_help", "help_meeting",
                 "help_no_meeting", "ask_repeat_short", "ask_attendance", "cash_ok_next", "meeting_started",
                 "not_recorded", "press_keypad", "confirm_keys", "cash_ask", "ask_repeat", "ask_amount",
-                "ask_member", "member_menu", "pin_bad", "no_meeting", "meeting_exists", "goodbye"]
+                "ask_member", "member_menu", "pin_bad", "greet_bookkeeper", "no_meeting", "meeting_exists", "goodbye"]
         for _ in range(30):                       # wait for the TTS sidecar to finish loading
             if tts.synthesize("नमस्ते", "hi-IN").available and tts.synthesize("ನಮಸ್ಕಾರ", "kn-IN").available:
                 break
@@ -549,7 +549,7 @@ def calls(limit: int = 30, group_id: str | None = None):
 def demo_members():
     """Fictional demo PINs, shown on the guided-demo screen."""
     return {"members": [{"member_id": m[0], "name_en": m[2], "name_hi": m[1], "pin": m[4]} for m in MEMBERS],
-            "fictional": True}
+            "bookkeeper_pin": BOOKKEEPER_PIN, "fictional": True}
 
 
 @app.post("/api/demo/reset")

@@ -30,6 +30,8 @@ def test_full_flow_on_dynamodb(dstore):
     c = Conversation(dstore)
     st, tok = c.create("meeting", "hi-IN")
     sid = st["session_id"]
+    for k in "12345":                                          # bookkeeper PIN
+        c.handle_keypad(sid, k)
     c.handle_keypad(sid, "1")
     c.handle_text(sid, "रेखा ने सौ रुपये बचत जमा किए", {"locale": "hi-IN", "confidence": 0.92})
     r = c.handle_keypad(sid, "1")

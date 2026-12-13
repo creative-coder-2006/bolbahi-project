@@ -9,7 +9,7 @@ from app.lang.numbers import to_words
 from app.nlu.intent import parse
 from app.seed import GROUP_ID
 
-from .conftest import meeting_session
+from .conftest import bookkeeper, meeting_session, unlock
 from .lang_cases import CASES, CODE_SWITCH
 
 LOCALES = registry.LOCALES
@@ -24,7 +24,9 @@ def test_01_greeting(conv, ledger, loc):
     st, _ = conv.create("meeting", loc)
     r = conv.greeting(st)
     assert r.language == loc
-    assert ledger.group()["names"][loc] in r.display
+    assert ledger.group()["names"][loc] not in r.display      # the group is not named before the PIN
+    r = unlock(conv, st["session_id"])
+    assert r.state == "AUTHENTICATED" and ledger.group()["names"][loc] in r.display
 
 
 @pytest.mark.parametrize("loc", LOCALES)
@@ -237,7 +239,7 @@ def test_sandbox_groups_are_isolated():
     seed(s, group_id="sbx-aaaaaaaa")
     seed(s, group_id="sbx-bbbbbbbb")
     c = Conversation(s)
-    a, _ = c.create("meeting", "hi-IN", group_id="sbx-aaaaaaaa")
+    a = bookkeeper(c, "hi-IN", group_id="sbx-aaaaaaaa")
     c.handle_keypad(a["session_id"], "1")
     c.handle_text(a["session_id"], "रेखा ने सौ रुपये बचत जमा किए")
     c.handle_keypad(a["session_id"], "1")
@@ -248,7 +250,7 @@ def test_sandbox_groups_are_isolated():
 
 
 def test_meeting_start_does_not_assume_attendance(conv, ledger):
-    st, _ = conv.create("meeting", "hi-IN")
+    st = bookkeeper(conv, "hi-IN")
     r = conv.handle_text(st["session_id"], "बैठक शुरू करो")
     m = ledger.current_meeting()
     assert m["attendance"] == "PENDING" and m["present"] == [] and "5 में से 5" not in r.display
@@ -260,7 +262,7 @@ def test_meeting_start_does_not_assume_attendance(conv, ledger):
 
 
 def test_start_with_absentee_reads_back(conv, ledger):
-    st, _ = conv.create("meeting", "hi-IN")
+    st = bookkeeper(conv, "hi-IN")
     r = conv.handle_text(st["session_id"], "बैठक शुरू करो, सुनीता आज नहीं आई")
     assert r.state == "AWAITING_CONFIRMATION" and "सुनीता" in r.display and "5 में से 4" in r.display
     conv.handle_keypad(st["session_id"], "0")                 # wrong -> asked again, nothing stored

@@ -19,7 +19,10 @@ print("self-hosted LLM:", health.get("self_hosted_llm"))
 
 def session():
     s = c.post("/api/sessions", json={"mode": "meeting", "language": "hi-IN", "group_id": gid, "text_first": True}).json()
-    return s["session_id"], {"Authorization": "Bearer " + s["token"]}
+    sid, h = s["session_id"], {"Authorization": "Bearer " + s["token"]}
+    for k in "12345":                          # bookkeeper PIN
+        c.post(f"/api/sessions/{sid}/keypad?audio=none", json={"key": k}, headers=h)
+    return sid, h
 
 
 sid, h = session()

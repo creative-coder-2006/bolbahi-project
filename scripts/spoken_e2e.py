@@ -33,6 +33,8 @@ def run_lang(base: str, loc: str, headers: dict) -> dict:
     sid, tok = s["session_id"], s["token"]
     auth = {"Authorization": f"Bearer {tok}"}
     out["greeting_audio"] = bool((s["greeting"].get("audio") or {}).get("available"))
+    for k in "12345":                                                       # bookkeeper PIN
+        c.post(f"/api/sessions/{sid}/keypad", json={"key": k}, headers=auth)
     c.post(f"/api/sessions/{sid}/keypad", json={"key": "1"}, headers=auth)   # start meeting
 
     def speak(key, text):

@@ -25,7 +25,7 @@ from .lang.numbers import format_inr, speak_amount, to_words
 from .nlu import bedrock, local_llm
 from .nlu.intent import Intent, parse
 from .voice import translate
-from .seed import GROUP_ID, pin_hash
+from .seed import BOOKKEEPER_ID, GROUP_ID, bookkeeper_pin_hash, pin_hash
 from .store.base import Store
 
 MAX_SINGLE_AMOUNT = 100_000 * 100  # ₹1,00,000 sanity ceiling for a single voice entry
@@ -103,9 +103,9 @@ class Conversation:
               "token_hash": hashlib.sha256(token.encode()).hexdigest(), "mode": mode, "group_id": group_id,
               "language": language, "detected_language": None,
               "language_history": [{"to": language, "at": now_iso(), "via": "onboarding"}],
-              "state": "CONNECTED" if mode == "member" else "AUTHENTICATED",
-              "actor_id": "sec_durga" if mode != "member" else None, "member_id": None, "pending": None,
-              "awaiting": "pin" if mode == "member" else None, "pin_attempts": 0, "keypad_buffer": "",
+              # Both roles start locked: members key a 4-digit PIN, the bookkeeper a 5-digit one.
+              "state": "CONNECTED", "actor_id": None, "member_id": None, "pending": None,
+              "awaiting": "pin", "pin_attempts": 0, "keypad_buffer": "",
               "last_commit": None, "turns": 0, "created_at": now_iso(), "started_at": now_iso(), "ended_at": None}
         self.s.put(st)
         return st, token
@@ -126,8 +126,10 @@ class Conversation:
     def greeting(self, st: dict) -> TurnResult:
         led = Ledger(self.s, st["group_id"])
         g = led.group()
-        key = "greet_member" if st["mode"] == "member" else "greet_meeting"
-        return self._result(st, [Reply(key, {"group": GroupName()})], ["CONNECTED"], [], None)
+        if st.get("awaiting") == "pin":            # the group is not named until the PIN is right
+            key = "greet_member" if st["mode"] == "member" else "greet_bookkeeper"
+            return self._result(st, [Reply(key)], ["CONNECTED"], [], None)
+        return self._result(st, [Reply("greet_meeting", {"group": GroupName()})], ["AUTHENTICATED"], [], None)
 
     # ------------------------------------------------------------ rendering
     def _member_name(self, led: Ledger, mid: str, lang: str) -> str:
@@ -232,7 +234,7 @@ class Conversation:
         if st.get("pending") and st["pending"]["kind"] == "LOAN_VOTE":
             context = "loan_vote"
         intent = parse(text, asr.get("locale") or st["language"], resolver, context)
-        if intent.intent == "UNKNOWN" or intent.confidence < 0.6:
+        if (intent.intent == "UNKNOWN" or intent.confidence < 0.6) and st.get("awaiting") != "pin":
             intent = self._llm_assist(intent, led) or intent
         tref = self._log_turn(st, text, intent, asr)
         trail = ["INTENT_CAPTURED"]
@@ -272,11 +274,12 @@ class Conversation:
                 if key.isdigit():
                     buf += key
                     st["keypad_buffer"] = buf
-                    if len(buf) < 4:
-                        return self._result(st, [], trail, [{"type": "pin_progress", "digits": len(buf)}], None)
+                    need = 4 if st["mode"] == "member" else 5
+                    if len(buf) < need:
+                        return self._result(st, [], trail, [{"type": "pin_progress", "digits": len(buf), "total": need}], None)
                     st["keypad_buffer"] = ""
                     return self._pin(st, led, buf, trail)
-                return self._result(st, [Reply("greet_member", {})], trail, [], None)
+                return self._result(st, [Reply("greet_member" if st["mode"] == "member" else "greet_bookkeeper")], trail, [], None)
             if st.get("awaiting") == "amount_keypad":
                 if key.isdigit():
                     st["keypad_buffer"] = buf + key
@@ -367,6 +370,13 @@ class Conversation:
         return m
 
     def _pin(self, st, led, pin, trail):
+        if st["mode"] != "member":                 # bookkeeper / SHG lead
+            if pin_hash(BOOKKEEPER_ID, pin) == bookkeeper_pin_hash(led.group()):
+                st.update(actor_id=BOOKKEEPER_ID, state="AUTHENTICATED", awaiting=None, pin_attempts=0)
+                return self._result(st, [Reply("greet_meeting", {"group": GroupName()})], trail + ["AUTHENTICATED"],
+                                    [{"type": "auth", "role": "bookkeeper"}], None)
+            st["pin_attempts"] = st.get("pin_attempts", 0) + 1
+            return self._result(st, [Reply("pin_bad")], trail + ["REJECTED"], [], None)
         for m in led.members():
             if m["pin_hash"] == pin_hash(m["member_id"], pin):
                 st.update(member_id=m["member_id"], actor_id=m["member_id"], state="AUTHENTICATED",
@@ -382,6 +392,11 @@ class Conversation:
         if it.intent == "GOODBYE":
             st["state"], st["ended_at"] = "ENDED", now_iso()
             return self._result(st, [Reply("goodbye")], trail + ["ENDED"], [], it)
+        if st["mode"] != "member" and st.get("awaiting") == "pin":
+            # Nothing about the group is spoken or recorded before the bookkeeper PIN.
+            if it.intent == "PIN":
+                return self._pin(st, led, it.member_id, trail)
+            return self._result(st, [Reply("greet_bookkeeper")], trail + ["CONNECTED"], [], it)
         if it.intent == "HELP":
             return self._result(st, [Reply("help")], trail, [], it)
 

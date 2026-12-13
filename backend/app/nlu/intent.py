@@ -166,7 +166,7 @@ def parse(text: str, locale: str, resolver: NameResolver, context: str | None = 
     # --- context-first decisions
     if context == "pin":
         digits = re.sub(r"\D", "", norm)
-        if len(digits) == 4:
+        if len(digits) in (4, 5):
             it.amount_paise = None
             it.member_id = digits
             return done("PIN", 0.9)

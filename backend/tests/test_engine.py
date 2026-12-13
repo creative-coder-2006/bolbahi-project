@@ -310,3 +310,47 @@ def test_self_hosted_guard_unit():
     assert guard({"intent": "RECORD_REPAYMENT", "member": "Kamala", "amount_rupees": 100}, roster, [10000])["requires_clarification"]
     assert guard({"intent": "CASH_COUNT"}, roster, [])["intent"] == "UNKNOWN"
     assert guard({"intent": "DELETE_EVERYTHING"}, roster, [])["intent"] == "UNKNOWN"
+
+
+def test_bookkeeper_call_needs_the_pin(conv, ledger):
+    """A 999 call in the bookkeeper role reaches the group only after the 5-digit PIN (12345)."""
+    st, _ = conv.create("meeting", "hi-IN")
+    sid = st["session_id"]
+    g = conv.greeting(st)
+    assert st["state"] == "CONNECTED" and "दुर्गा" not in g.display and "पाँच अंकों" in g.display
+    # speaking before the PIN does nothing: no meeting, no group details, no AI call
+    r = conv.handle_text(sid, "बैठक शुरू करो")
+    assert r.state == "CONNECTED" and ledger.current_meeting() is None and "पिन" in r.display
+    r = conv.handle_keypad(sid, "1")                  # '1' is a PIN digit here, not "start meeting"
+    assert r.cards == [{"type": "pin_progress", "digits": 1, "total": 5}] and ledger.current_meeting() is None
+    for k in "2399":                                  # 12399: wrong
+        r = conv.handle_keypad(sid, k)
+    assert r.state == "CONNECTED" and "पिन सही नहीं" in r.display and r.session["awaiting"] == "pin"
+    before = len(ledger.txns())
+    r = conv.handle_text(sid, "रेखा ने सौ रुपये बचत जमा किए")
+    assert r.state == "CONNECTED" and r.session["pending"] is None and len(ledger.txns()) == before
+    for k in "1001":                                  # a member's PIN does not open the bookkeeper line
+        r = conv.handle_keypad(sid, k)
+    assert r.session["awaiting"] == "pin"
+    conv.handle_keypad(sid, "1")                      # completes 5 digits "10011" -> wrong, buffer resets
+    for k in "12345":
+        r = conv.handle_keypad(sid, k)
+    assert r.state == "AUTHENTICATED" and "दुर्गा महिला समूह" in r.display
+    assert r.session["awaiting"] is None
+    r = conv.handle_text(sid, "बैठक शुरू करो")
+    assert r.intent["intent"] == "START_MEETING" and ledger.current_meeting() is not None
+
+
+def test_bookkeeper_pin_digits_are_never_logged(conv, store):
+    st, _ = conv.create("meeting", "hi-IN")
+    for k in "12345":
+        conv.handle_keypad(st["session_id"], k)
+    turns = [i for i in store.query(f"SESSION#{st['session_id']}", "TURN#")]
+    assert turns and all("12345" not in str(t) and "[keypad 1]" not in str(t) for t in turns)
+
+
+def test_member_pin_still_four_digits(conv):
+    st, _ = conv.create("member", "hi-IN")
+    for k in "1005":
+        r = conv.handle_keypad(st["session_id"], k)
+    assert r.state == "AUTHENTICATED" and r.session["member_id"] == "m05"

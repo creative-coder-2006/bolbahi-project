@@ -22,7 +22,12 @@ def check(cond, label):
 
 def call(mode, lang):
     s = c.post("/api/sessions", json={"mode": mode, "language": lang}).json()
-    return s["session_id"], {"Authorization": f"Bearer {s['token']}"}
+    sid, h = s["session_id"], {"Authorization": f"Bearer {s['token']}"}
+    if mode != "member":                       # bookkeeper calls are unlocked with the 5-digit PIN
+        for k in "12345":
+            t = c.post(f"/api/sessions/{sid}/keypad", json={"key": k}, headers=h).json()
+        check(t.get("state") == "AUTHENTICATED", f"bookkeeper PIN accepted ({lang})")
+    return sid, h
 
 
 def say(sid, h, text, loc):
